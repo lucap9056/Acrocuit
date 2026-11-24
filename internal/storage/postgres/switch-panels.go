@@ -21,7 +21,7 @@ func (panel *pgSwitchPanels) GetSwitchPanels(ctx context.Context, userEmail stri
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_SWITCH_PANELS_REVISION + `
 		FROM ` + schema.SwitchPanelsTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinSwitchPanels_Spaces
 
@@ -45,7 +45,7 @@ func (panel *pgSwitchPanels) GetSwitchPanels(ctx context.Context, userEmail stri
 	switchPanels := make([]models.SwitchPanel, 0)
 	for rows.Next() {
 		var group models.SwitchPanel
-		if err := rows.Scan(group.Values(fields)...); err != nil {
+		if err := rows.Scan(append(group.Values(fields), &group.SwitchPanelsRevision)...); err != nil {
 			return nil, err
 		}
 		group.Build()
@@ -61,7 +61,7 @@ func (panel *pgSwitchPanels) GetSwitchPanel(ctx context.Context, userEmail strin
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_SWITCH_PANELS_REVISION + `
 		FROM ` + schema.SwitchPanelsTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinSwitchPanels_Spaces
 
@@ -77,7 +77,7 @@ func (panel *pgSwitchPanels) GetSwitchPanel(ctx context.Context, userEmail strin
 		  )`
 
 	var group models.SwitchPanel
-	err = panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, models.PublicAccessEmail).Scan(group.Values(fields)...)
+	err = panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, models.PublicAccessEmail).Scan(append(group.Values(fields), &group.SwitchPanelsRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -114,13 +114,19 @@ func (panel *pgSwitchPanels) AddSwitchPanel(ctx context.Context, userEmail strin
 			FROM inserted_group
 			WHERE $4::integer IS NOT NULL
 			RETURNING ` + schema.SwitchPanelPositions_SWITCH_PANEL_ID + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SpacesTable + `
+			SET ` + schema.Spaces_SWITCH_PANELS_REVISION + ` = ` + schema.Spaces_SWITCH_PANELS_REVISION + ` + 1
+			WHERE ` + schema.Spaces_ID + ` = $1 AND EXISTS (SELECT 1 FROM inserted_group)
+			RETURNING ` + schema.Spaces_SWITCH_PANELS_REVISION + `
 		)
-		SELECT ` + schema.SwitchPanels_ID + `, ` + schema.SwitchPanels_SPACE_GROUP_ID + ` FROM inserted_group
+		SELECT ` + schema.SwitchPanels_ID + `, ` + schema.SwitchPanels_SPACE_GROUP_ID + `, ` + schema.Spaces_SWITCH_PANELS_REVISION + ` FROM inserted_group, bumped
 	`
 
 	group := &models.SwitchPanel{Name: name, SpaceId: spaceId, Position: position, Attributes: attributes}
 
-	err := panel.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&group.Id, &group.SpaceGroupId)
+	err := panel.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&group.Id, &group.SpaceGroupId, &group.SwitchPanelsRevision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -136,12 +142,19 @@ func (panel *pgSwitchPanels) AddSwitchPanel(ctx context.Context, userEmail strin
 func (panel *pgSwitchPanels) SetSwitchPanel(ctx context.Context, userEmail string, switchPanelId models.SwitchPanelId, name *string, attributes models.Attributes) (*models.SwitchPanel, error) {
 	query := `
 		WITH permitted AS (
-			SELECT ` + schema.FullSwitchPanels_ID + `
+			SELECT ` + schema.FullSwitchPanels_SPACE_ID + `
 			FROM ` + schema.SwitchPanelsTable + `
 			JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinSwitchPanels_Spaces + `
 			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
 			WHERE ` + schema.FullSwitchPanels_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
 			FOR UPDATE OF ` + schema.SpacesTable + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SpacesTable + `
+			SET ` + schema.Spaces_SWITCH_PANELS_REVISION + ` = ` + schema.Spaces_SWITCH_PANELS_REVISION + ` + CASE WHEN $3::varchar IS NULL THEN 0 ELSE 1 END
+			FROM permitted
+			WHERE ` + schema.FullSpaces_ID + ` = permitted.` + schema.SwitchPanels_SPACE_ID + `
+			RETURNING ` + schema.FullSpaces_SWITCH_PANELS_REVISION + `
 		),
 		permitted_update AS (
 			UPDATE ` + schema.SwitchPanelsTable + `
@@ -159,14 +172,16 @@ func (panel *pgSwitchPanels) SetSwitchPanel(ctx context.Context, userEmail strin
 			permitted_update.` + schema.SwitchPanels_ATTRIBUTES + `,
 			p.` + schema.SwitchPanelPositions_POSITION_X + `,
 			p.` + schema.SwitchPanelPositions_POSITION_Y + `,
-			p.` + schema.SwitchPanelPositions_POSITION_Z + `
+			p.` + schema.SwitchPanelPositions_POSITION_Z + `,
+			bumped.` + schema.Spaces_SWITCH_PANELS_REVISION + `
 		FROM permitted_update
+		CROSS JOIN bumped
 		LEFT JOIN ` + schema.SwitchPanelPositionsTable + ` p ON p.` + schema.SwitchPanelPositions_SWITCH_PANEL_ID + ` = permitted_update.` + schema.SwitchPanels_ID + `
 	`
 
 	group := &models.SwitchPanel{Id: switchPanelId}
 
-	err := panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, name, attributes).Scan(group.ValuesWithPosition()...)
+	err := panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, name, attributes).Scan(append(group.ValuesWithPosition(), &group.SwitchPanelsRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -182,12 +197,19 @@ func (panel *pgSwitchPanels) SetSwitchPanel(ctx context.Context, userEmail strin
 func (panel *pgSwitchPanels) SetSwitchPanelPosition(ctx context.Context, userEmail string, switchPanelId models.SwitchPanelId, position models.Position) (*models.SwitchPanel, error) {
 	query := `
 		WITH permitted AS (
-			SELECT ` + schema.FullSwitchPanels_ID + `
+			SELECT ` + schema.FullSwitchPanels_SPACE_ID + `
 			FROM ` + schema.SwitchPanelsTable + `
 			JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinSwitchPanels_Spaces + `
 			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
 			WHERE ` + schema.FullSwitchPanels_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
 			FOR UPDATE OF ` + schema.SpacesTable + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SpacesTable + `
+			SET ` + schema.Spaces_SWITCH_PANELS_REVISION + ` = ` + schema.Spaces_SWITCH_PANELS_REVISION + ` + 1
+			FROM permitted
+			WHERE ` + schema.FullSpaces_ID + ` = permitted.` + schema.SwitchPanels_SPACE_ID + `
+			RETURNING ` + schema.FullSpaces_SWITCH_PANELS_REVISION + `
 		),
 		group_row AS (
 			SELECT ` + schema.FullSwitchPanels_ID + ` AS id, ` + schema.FullSwitchPanels_NAME + ` AS name, ` + schema.FullSwitchPanels_SPACE_ID + ` AS space_id, ` + schema.FullSwitchPanels_SPACE_GROUP_ID + ` AS space_group_id, ` + schema.FullSwitchPanels_ATTRIBUTES + ` AS attributes
@@ -210,14 +232,16 @@ func (panel *pgSwitchPanels) SetSwitchPanelPosition(ctx context.Context, userEma
 			group_row.attributes,
 			upserted_position.` + schema.SwitchPanelPositions_POSITION_X + `,
 			upserted_position.` + schema.SwitchPanelPositions_POSITION_Y + `,
-			upserted_position.` + schema.SwitchPanelPositions_POSITION_Z + `
+			upserted_position.` + schema.SwitchPanelPositions_POSITION_Z + `,
+			bumped.` + schema.Spaces_SWITCH_PANELS_REVISION + `
 		FROM group_row
+		CROSS JOIN bumped
 		LEFT JOIN upserted_position ON true
 	`
 
 	group := &models.SwitchPanel{Id: switchPanelId}
 
-	err := panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, position.X, position.Y, position.Z).Scan(group.ValuesWithPosition()...)
+	err := panel.pool.QueryRow(ctx, query, switchPanelId, userEmail, position.X, position.Y, position.Z).Scan(append(group.ValuesWithPosition(), &group.SwitchPanelsRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -230,22 +254,67 @@ func (panel *pgSwitchPanels) SetSwitchPanelPosition(ctx context.Context, userEma
 	return group, nil
 }
 
-func (panel *pgSwitchPanels) DelSwitchPanel(ctx context.Context, userEmail string, switchPanelId models.SwitchPanelId) error {
-	query := `
-		DELETE FROM ` + schema.SwitchPanelsTable + `
-		WHERE ` + schema.FullSwitchPanels_ID + ` = $1 AND EXISTS (
-			SELECT 1 FROM ` + schema.SpacesTable + `
-			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
-			WHERE ` + schema.JoinSwitchPanels_Spaces + ` AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
-		)
-	`
-	t, err := panel.pool.Exec(ctx, query, switchPanelId, userEmail)
+func (panel *pgSwitchPanels) DelSwitchPanel(ctx context.Context, userEmail string, switchPanelId models.SwitchPanelId) ([]models.SwitchPanel, error) {
+	tx, err := panel.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if t.RowsAffected() == 0 {
-		return repository.ErrNotFound
+	defer tx.Rollback(ctx)
+
+	query := `
+		WITH permitted AS (
+			SELECT ` + schema.FullSwitchPanels_SPACE_ID + `
+			FROM ` + schema.SwitchPanelsTable + `
+			JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinSwitchPanels_Spaces + `
+			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
+			WHERE ` + schema.FullSwitchPanels_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
+			FOR UPDATE OF ` + schema.SpacesTable + `
+		),
+		deleted AS (
+			DELETE FROM ` + schema.SwitchPanelsTable + `
+			WHERE ` + schema.SwitchPanels_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
+			RETURNING ` + schema.SwitchPanels_SPACE_ID + `
+		)
+		UPDATE ` + schema.SpacesTable + `
+		SET ` + schema.Spaces_SWITCH_PANELS_REVISION + ` = ` + schema.Spaces_SWITCH_PANELS_REVISION + ` + 1
+		FROM deleted
+		WHERE ` + schema.FullSpaces_ID + ` = deleted.` + schema.SwitchPanels_SPACE_ID + `
+		RETURNING ` + schema.FullSpaces_ID + `, ` + schema.FullSpaces_SWITCH_PANELS_REVISION
+
+	var spaceId models.SpaceId
+	var revision int
+	err = tx.QueryRow(ctx, query, switchPanelId, userEmail).Scan(&spaceId, &revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
 	}
 
-	return nil
+	remaining := `SELECT ` + models.SWITCH_PANEL_WITH_POSITION_COLUMNS + `
+		FROM ` + schema.SwitchPanelsTable + `
+		LEFT JOIN ` + schema.SwitchPanelPositionsTable + ` ON ` + schema.JoinSwitchPanelPositions_SwitchPanels + `
+		WHERE ` + schema.FullSwitchPanels_SPACE_ID + ` = $1
+		ORDER BY ` + schema.FullSwitchPanels_ID
+
+	rows, err := tx.Query(ctx, remaining, spaceId)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	switchPanels := make([]models.SwitchPanel, 0)
+	for rows.Next() {
+		group := models.SwitchPanel{SwitchPanelsRevision: revision}
+		if err := rows.Scan(group.ValuesWithPosition()...); err != nil {
+			return nil, err
+		}
+		group.Build()
+		switchPanels = append(switchPanels, group)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return switchPanels, tx.Commit(ctx)
 }

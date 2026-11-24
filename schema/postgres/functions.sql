@@ -1,36 +1,4 @@
-DROP FUNCTION IF EXISTS {{fn_set_space.func}}(TEXT, UUID, VARCHAR);
-
-CREATE OR REPLACE FUNCTION {{fn_set_space.func}}(
-    p_user_email TEXT,
-    p_space_id UUID,
-    p_name VARCHAR(255) DEFAULT NULL
-) RETURNS TABLE (
-    {{fn_set_space.o_id}} UUID,
-    {{fn_set_space.o_name}} VARCHAR(255),
-    {{fn_set_space.o_space_group_id}} UUID,
-    {{fn_set_space.o_display_order}} INT,
-    {{fn_set_space.o_background_image_updated_at}} BIGINT
-) LANGUAGE plpgsql AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM {{spaces.table}} s
-        JOIN {{space_group_acls.table}} acl ON acl.{{space_group_acls.space_group_id}} = s.{{spaces.space_group_id}}
-        WHERE s.{{spaces.id}} = p_space_id AND acl.{{space_group_acls.user_email}} = p_user_email AND acl.{{space_group_acls.role}} <> '{{space_group_acls.viewer}}'
-    ) THEN
-        RETURN;
-    END IF;
-
-    IF p_name IS NOT NULL THEN
-        UPDATE {{spaces.table}} SET {{spaces.name}} = p_name WHERE {{spaces.id}} = p_space_id;
-    END IF;
-
-    RETURN QUERY
-    SELECT s.{{spaces.id}}, s.{{spaces.name}}, s.{{spaces.space_group_id}}, s.{{spaces.display_order}}, s.{{spaces.background_image_updated_at}}
-    FROM {{spaces.table}} s
-    WHERE s.{{spaces.id}} = p_space_id;
-END;
-$$;
+DROP FUNCTION IF EXISTS fn_set_space(TEXT, UUID, VARCHAR);
 
 DROP FUNCTION IF EXISTS {{fn_move_space.func}}(TEXT, UUID, INT);
 DROP FUNCTION IF EXISTS {{fn_move_space.func}}(TEXT, UUID, INT, INT);
@@ -45,7 +13,8 @@ CREATE OR REPLACE FUNCTION {{fn_move_space.func}}(
     {{fn_move_space.o_name}} VARCHAR(255),
     {{fn_move_space.o_space_group_id}} UUID,
     {{fn_move_space.o_display_order}} INT,
-    {{fn_move_space.o_background_image_updated_at}} BIGINT
+    {{fn_move_space.o_background_image_updated_at}} BIGINT,
+    {{fn_move_space.o_spaces_revision}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_space_group_id UUID;
@@ -70,6 +39,10 @@ BEGIN
     END IF;
 
     IF p_display_order <> v_current_order THEN
+        UPDATE {{space_groups.table}}
+        SET {{space_groups.spaces_revision}} = {{space_groups.spaces_revision}} + 1
+        WHERE {{space_groups.id}} = v_space_group_id;
+
         v_delta := p_display_order - v_current_order;
 
         IF ABS(v_delta) = 1 THEN
@@ -88,8 +61,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT s.{{spaces.id}}, s.{{spaces.name}}, s.{{spaces.space_group_id}}, s.{{spaces.display_order}}, s.{{spaces.background_image_updated_at}}
+    SELECT s.{{spaces.id}}, s.{{spaces.name}}, s.{{spaces.space_group_id}}, s.{{spaces.display_order}}, s.{{spaces.background_image_updated_at}}, sg.{{space_groups.spaces_revision}}
     FROM {{spaces.table}} s
+    JOIN {{space_groups.table}} sg ON sg.{{space_groups.id}} = s.{{spaces.space_group_id}}
     WHERE s.{{spaces.space_group_id}} = v_space_group_id
     ORDER BY s.{{spaces.display_order}};
 END;
@@ -105,7 +79,8 @@ CREATE OR REPLACE FUNCTION {{fn_del_space.func}}(
     {{fn_del_space.o_name}} VARCHAR(255),
     {{fn_del_space.o_space_group_id}} UUID,
     {{fn_del_space.o_display_order}} INT,
-    {{fn_del_space.o_background_image_updated_at}} BIGINT
+    {{fn_del_space.o_background_image_updated_at}} BIGINT,
+    {{fn_del_space.o_spaces_revision}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_space_group_id UUID;
@@ -124,6 +99,10 @@ BEGIN
             USING ERRCODE = '{{fn_del_space.err_not_found}}';
     END IF;
 
+    UPDATE {{space_groups.table}}
+    SET {{space_groups.spaces_revision}} = {{space_groups.spaces_revision}} + 1
+    WHERE {{space_groups.id}} = v_space_group_id;
+
     DELETE FROM {{spaces.table}} WHERE {{spaces.id}} = p_space_id;
 
     UPDATE {{spaces.table}}
@@ -131,50 +110,15 @@ BEGIN
     WHERE {{spaces.space_group_id}} = v_space_group_id AND {{spaces.display_order}} > v_display_order;
 
     RETURN QUERY
-    SELECT s.{{spaces.id}}, s.{{spaces.name}}, s.{{spaces.space_group_id}}, s.{{spaces.display_order}}, s.{{spaces.background_image_updated_at}}
+    SELECT s.{{spaces.id}}, s.{{spaces.name}}, s.{{spaces.space_group_id}}, s.{{spaces.display_order}}, s.{{spaces.background_image_updated_at}}, sg.{{space_groups.spaces_revision}}
     FROM {{spaces.table}} s
+    JOIN {{space_groups.table}} sg ON sg.{{space_groups.id}} = s.{{spaces.space_group_id}}
     WHERE s.{{spaces.space_group_id}} = v_space_group_id
     ORDER BY s.{{spaces.display_order}};
 END;
 $$;
 
-DROP FUNCTION IF EXISTS {{fn_set_switch.func}}(TEXT, UUID, VARCHAR, JSON);
-
-CREATE OR REPLACE FUNCTION {{fn_set_switch.func}}(
-    p_user_email TEXT,
-    p_switch_id UUID,
-    p_name VARCHAR(255) DEFAULT NULL,
-    p_attributes JSON DEFAULT NULL
-) RETURNS TABLE (
-    {{fn_set_switch.o_id}} UUID,
-    {{fn_set_switch.o_name}} VARCHAR(255),
-    {{fn_set_switch.o_switch_panel_id}} UUID,
-    {{fn_set_switch.o_space_group_id}} UUID,
-    {{fn_set_switch.o_display_order}} INT,
-    {{fn_set_switch.o_attributes}} JSON
-) LANGUAGE plpgsql AS $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1
-        FROM {{switches.table}} b
-        JOIN {{space_group_acls.table}} acl ON acl.{{space_group_acls.space_group_id}} = b.{{switches.space_group_id}}
-        WHERE b.{{switches.id}} = p_switch_id AND acl.{{space_group_acls.user_email}} = p_user_email AND acl.{{space_group_acls.role}} <> '{{space_group_acls.viewer}}'
-    ) THEN
-        RETURN;
-    END IF;
-
-    UPDATE {{switches.table}}
-    SET {{switches.name}} = COALESCE(p_name, {{switches.name}}),
-        {{switches.attributes}} = COALESCE(p_attributes, {{switches.attributes}}),
-        {{switches.attributes_version}} = {{switches.attributes_version}} + CASE WHEN p_attributes IS NULL THEN 0 ELSE 1 END
-    WHERE {{switches.id}} = p_switch_id;
-
-    RETURN QUERY
-    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}
-    FROM {{switches.table}} b
-    WHERE b.{{switches.id}} = p_switch_id;
-END;
-$$;
+DROP FUNCTION IF EXISTS fn_set_switch(TEXT, UUID, VARCHAR, JSON);
 
 DROP FUNCTION IF EXISTS {{fn_move_switch.func}}(TEXT, UUID, INT);
 DROP FUNCTION IF EXISTS {{fn_move_switch.func}}(TEXT, UUID, INT, INT);
@@ -190,7 +134,8 @@ CREATE OR REPLACE FUNCTION {{fn_move_switch.func}}(
     {{fn_move_switch.o_switch_panel_id}} UUID,
     {{fn_move_switch.o_space_group_id}} UUID,
     {{fn_move_switch.o_display_order}} INT,
-    {{fn_move_switch.o_attributes}} JSON
+    {{fn_move_switch.o_attributes}} JSON,
+    {{fn_move_switch.o_switches_revision}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_switch_panel_id UUID;
@@ -215,6 +160,10 @@ BEGIN
     END IF;
 
     IF p_display_order <> v_current_order THEN
+        UPDATE {{switch_panels.table}}
+        SET {{switch_panels.switches_revision}} = {{switch_panels.switches_revision}} + 1
+        WHERE {{switch_panels.id}} = v_switch_panel_id;
+
         v_delta := p_display_order - v_current_order;
 
         IF ABS(v_delta) = 1 THEN
@@ -233,8 +182,9 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}
+    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}
     FROM {{switches.table}} b
+    JOIN {{switch_panels.table}} bg ON bg.{{switch_panels.id}} = b.{{switches.switch_panel_id}}
     WHERE b.{{switches.switch_panel_id}} = v_switch_panel_id
     ORDER BY b.{{switches.display_order}};
 END;
@@ -251,7 +201,8 @@ CREATE OR REPLACE FUNCTION {{fn_del_switch.func}}(
     {{fn_del_switch.o_switch_panel_id}} UUID,
     {{fn_del_switch.o_space_group_id}} UUID,
     {{fn_del_switch.o_display_order}} INT,
-    {{fn_del_switch.o_attributes}} JSON
+    {{fn_del_switch.o_attributes}} JSON,
+    {{fn_del_switch.o_switches_revision}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_switch_panel_id UUID;
@@ -270,6 +221,10 @@ BEGIN
             USING ERRCODE = '{{fn_del_switch.err_not_found}}';
     END IF;
 
+    UPDATE {{switch_panels.table}}
+    SET {{switch_panels.switches_revision}} = {{switch_panels.switches_revision}} + 1
+    WHERE {{switch_panels.id}} = v_switch_panel_id;
+
     DELETE FROM {{switches.table}} WHERE {{switches.id}} = p_switch_id;
 
     UPDATE {{switches.table}}
@@ -277,8 +232,9 @@ BEGIN
     WHERE {{switches.switch_panel_id}} = v_switch_panel_id AND {{switches.display_order}} > v_display_order;
 
     RETURN QUERY
-    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}
+    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}
     FROM {{switches.table}} b
+    JOIN {{switch_panels.table}} bg ON bg.{{switch_panels.id}} = b.{{switches.switch_panel_id}}
     WHERE b.{{switches.switch_panel_id}} = v_switch_panel_id
     ORDER BY b.{{switches.display_order}};
 END;

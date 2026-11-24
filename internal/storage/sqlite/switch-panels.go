@@ -206,20 +206,47 @@ func (panel *sqliteSwitchPanels) SetSwitchPanelPosition(ctx context.Context, _ s
 	return group, nil
 }
 
-func (panel *sqliteSwitchPanels) DelSwitchPanel(ctx context.Context, _ string, switchPanelId models.SwitchPanelId) error {
-	query := `DELETE FROM ` + schema.SwitchPanelsTable + ` WHERE ` + schema.SwitchPanels_ID + ` = $1`
-	result, err := panel.db.ExecContext(ctx, query, switchPanelId)
+func (panel *sqliteSwitchPanels) DelSwitchPanel(ctx context.Context, _ string, switchPanelId models.SwitchPanelId) ([]models.SwitchPanel, error) {
+	tx, err := panel.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	query := `DELETE FROM ` + schema.SwitchPanelsTable + ` WHERE ` + schema.SwitchPanels_ID + ` = $1 RETURNING ` + schema.SwitchPanels_SPACE_ID
+	var spaceId models.SpaceId
+	err = tx.QueryRowContext(ctx, query, switchPanelId).Scan(&spaceId)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
 	}
 
-	affected, err := result.RowsAffected()
+	remaining := `SELECT ` + models.SWITCH_PANEL_WITH_POSITION_COLUMNS + `
+		FROM ` + schema.SwitchPanelsTable + `
+		LEFT JOIN ` + schema.SwitchPanelPositionsTable + ` ON ` + schema.JoinSwitchPanelPositions_SwitchPanels + `
+		WHERE ` + schema.FullSwitchPanels_SPACE_ID + ` = $1
+		ORDER BY ` + schema.FullSwitchPanels_ID
+
+	rows, err := tx.QueryContext(ctx, remaining, spaceId)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if affected == 0 {
-		return repository.ErrNotFound
+	defer rows.Close()
+
+	switchPanels := make([]models.SwitchPanel, 0)
+	for rows.Next() {
+		var group models.SwitchPanel
+		if err := rows.Scan(group.ValuesWithPosition()...); err != nil {
+			return nil, err
+		}
+		group.Build()
+		switchPanels = append(switchPanels, group)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
-	return nil
+	return switchPanels, tx.Commit()
 }

@@ -10,19 +10,20 @@ import (
 var switchAllFields = []uint8{0, 1, 2, 3, 4, 5}
 
 type Switch struct {
-	Id            SwitchId      `json:"id"`
-	Name          string        `json:"name"`
-	DisplayOrder  int           `json:"display_order"`
-	Attributes    Attributes    `json:"attributes" tstype:"Attributes | null"`
-	SwitchPanelId SwitchPanelId `json:"-"`
-	SpaceGroupId  SpaceGroupId  `json:"-"`
+	Id               SwitchId      `json:"id"`
+	Name             string        `json:"name"`
+	DisplayOrder     int           `json:"display_order"`
+	Attributes       Attributes    `json:"attributes" tstype:"Attributes | null"`
+	SwitchPanelId    SwitchPanelId `json:"-"`
+	SpaceGroupId     SpaceGroupId  `json:"-"`
+	SwitchesRevision int           `json:"-"`
 
-	SwitchPanel *Ref[SwitchPanelId] `json:"switch_panel"`
+	SwitchPanel *SwitchPanelRef `json:"switch_panel"`
 }
 
 func (s *Switch) Build() {
 	if s.SwitchPanel == nil && s.SwitchPanelId != "" {
-		s.SwitchPanel = &Ref[SwitchPanelId]{Id: s.SwitchPanelId}
+		s.SwitchPanel = &SwitchPanelRef{Ref: Ref[SwitchPanelId]{Id: s.SwitchPanelId}, SwitchesRevision: s.SwitchesRevision}
 	}
 }
 

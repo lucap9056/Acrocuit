@@ -10,22 +10,23 @@ import (
 var deviceWithPositionFields = []uint8{0, 1, 2, 3, 4, 5, 6}
 
 type Device struct {
-	Id           DeviceId     `json:"id"`
-	Name         string       `json:"name"`
-	Attributes   Attributes   `json:"attributes" tstype:"Attributes | null"`
-	SpaceId      SpaceId      `json:"-"`
-	SpaceGroupId SpaceGroupId `json:"-"`
-	PositionX    *int         `json:"-"`
-	PositionY    *int         `json:"-"`
-	PositionZ    *int         `json:"-"`
+	Id              DeviceId     `json:"id"`
+	Name            string       `json:"name"`
+	Attributes      Attributes   `json:"attributes" tstype:"Attributes | null"`
+	SpaceId         SpaceId      `json:"-"`
+	SpaceGroupId    SpaceGroupId `json:"-"`
+	PositionX       *int         `json:"-"`
+	PositionY       *int         `json:"-"`
+	PositionZ       *int         `json:"-"`
+	DevicesRevision int          `json:"-"`
 
-	Space    *Ref[SpaceId] `json:"space"`
-	Position *Position     `json:"position"`
+	Space    *DeviceSpaceRef `json:"space"`
+	Position *Position       `json:"position"`
 }
 
 func (d *Device) Build() {
 	if d.Space == nil && d.SpaceId != "" {
-		d.Space = &Ref[SpaceId]{Id: d.SpaceId}
+		d.Space = &DeviceSpaceRef{Ref: Ref[SpaceId]{Id: d.SpaceId}, DevicesRevision: d.DevicesRevision}
 	}
 	if d.Position == nil && d.PositionX != nil {
 		d.Position = &Position{X: *d.PositionX, Y: *d.PositionY, Z: *d.PositionZ}

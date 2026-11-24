@@ -4,7 +4,6 @@ import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
 	"acrocuit/internal/response"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -105,12 +104,13 @@ func (ctr *switchPanelsController) DelSwitchPanel(c *gin.Context) {
 		return
 	}
 
-	if err := ctr.SwitchPanels.DelSwitchPanel(c.Request.Context(), userEmail, switchPanelId); err != nil {
+	switchPanels, err := ctr.SwitchPanels.DelSwitchPanel(c.Request.Context(), userEmail, switchPanelId)
+	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
 
-	response.Empty(c, http.StatusOK)
+	response.OK(c, switchPanels)
 }
 
 func (ctr *switchPanelsController) GetSwitches(c *gin.Context) {

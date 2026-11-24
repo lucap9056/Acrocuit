@@ -289,9 +289,9 @@ func TestContract(t *testing.T) {
 			path string
 			data shape
 		}{
-			{devicePath, equals(nil)},
+			{devicePath, arrayOf(deviceShape())},
 			{childPath, arrayOf(switchShape())},
-			{switchPanelPath, equals(nil)},
+			{switchPanelPath, arrayOf(switchPanelShape())},
 			{spacePath, arrayOf(spaceShape())},
 			{spaceGroupPath, equals(nil)},
 		} {

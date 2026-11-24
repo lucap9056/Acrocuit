@@ -10,17 +10,18 @@ import (
 var switchPanelWithPositionFields = []uint8{0, 1, 2, 3, 4, 5, 6, 7}
 
 type SwitchPanel struct {
-	Id           SwitchPanelId `json:"id"`
-	Name         string        `json:"name"`
-	Attributes   Attributes    `json:"attributes" tstype:"Attributes | null"`
-	SpaceId      SpaceId       `json:"-"`
-	SpaceGroupId SpaceGroupId  `json:"-"`
-	PositionX    *int          `json:"-"`
-	PositionY    *int          `json:"-"`
-	PositionZ    *int          `json:"-"`
+	Id                   SwitchPanelId `json:"id"`
+	Name                 string        `json:"name"`
+	Attributes           Attributes    `json:"attributes" tstype:"Attributes | null"`
+	SpaceId              SpaceId       `json:"-"`
+	SpaceGroupId         SpaceGroupId  `json:"-"`
+	PositionX            *int          `json:"-"`
+	PositionY            *int          `json:"-"`
+	PositionZ            *int          `json:"-"`
+	SwitchPanelsRevision int           `json:"-"`
 
-	Space    *Ref[SpaceId] `json:"space"`
-	Position *Position     `json:"position"`
+	Space    *SwitchPanelSpaceRef `json:"space"`
+	Position *Position            `json:"position"`
 }
 
 func (panel *SwitchPanel) Build() {
@@ -28,7 +29,7 @@ func (panel *SwitchPanel) Build() {
 		return
 	}
 	if panel.Space == nil && panel.SpaceId != "" {
-		panel.Space = &Ref[SpaceId]{Id: panel.SpaceId}
+		panel.Space = &SwitchPanelSpaceRef{Ref: Ref[SpaceId]{Id: panel.SpaceId}, SwitchPanelsRevision: panel.SwitchPanelsRevision}
 	}
 	if panel.Position == nil && panel.PositionX != nil {
 		panel.Position = &Position{X: *panel.PositionX, Y: *panel.PositionY, Z: *panel.PositionZ}

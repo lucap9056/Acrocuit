@@ -13,13 +13,14 @@ type Space struct {
 	DisplayOrder             int          `json:"display_order"`
 	BackgroundImageUpdatedAt int64        `json:"background_image_updated_at"`
 	SpaceGroupId             SpaceGroupId `json:"-"`
+	SpacesRevision           int          `json:"-"`
 
-	SpaceGroup *Ref[SpaceGroupId] `json:"space_group"`
+	SpaceGroup *SpaceGroupRef `json:"space_group"`
 }
 
 func (s *Space) Build() {
 	if s.SpaceGroup == nil && s.SpaceGroupId != "" {
-		s.SpaceGroup = &Ref[SpaceGroupId]{Id: s.SpaceGroupId}
+		s.SpaceGroup = &SpaceGroupRef{Ref: Ref[SpaceGroupId]{Id: s.SpaceGroupId}, SpacesRevision: s.SpacesRevision}
 	}
 }
 

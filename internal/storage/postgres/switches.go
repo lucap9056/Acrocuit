@@ -24,8 +24,9 @@ func (s *pgSwitches) GetSwitches(ctx context.Context, userEmail string, switchPa
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
 		FROM ` + schema.SwitchesTable + `
+		JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
 		WHERE ` + schema.FullSwitches_SWITCH_PANEL_ID + ` = $1
 		  AND EXISTS (
 			  SELECT 1 FROM ` + schema.SpaceGroupACLsTable + `
@@ -43,7 +44,7 @@ func (s *pgSwitches) GetSwitches(ctx context.Context, userEmail string, switchPa
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(sw.Values(fields)...); err != nil {
+		if err := rows.Scan(append(sw.Values(fields), &sw.SwitchesRevision)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -59,8 +60,9 @@ func (s *pgSwitches) GetSwitch(ctx context.Context, userEmail string, switchId m
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
 		FROM ` + schema.SwitchesTable + `
+		JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
 		WHERE ` + schema.FullSwitches_ID + ` = $1
 		  AND EXISTS (
 			  SELECT 1 FROM ` + schema.SpaceGroupACLsTable + `
@@ -69,7 +71,7 @@ func (s *pgSwitches) GetSwitch(ctx context.Context, userEmail string, switchId m
 		  )`
 
 	var sw models.Switch
-	err = s.pool.QueryRow(ctx, query, switchId, userEmail, models.PublicAccessEmail).Scan(sw.Values(fields)...)
+	err = s.pool.QueryRow(ctx, query, switchId, userEmail, models.PublicAccessEmail).Scan(append(sw.Values(fields), &sw.SwitchesRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -100,14 +102,20 @@ func (s *pgSwitches) AddSwitch(ctx context.Context, userEmail string, switchPane
 			SELECT $3, $1, permitted.` + schema.SwitchPanels_SPACE_GROUP_ID + `, next_order.` + schema.Switches_DISPLAY_ORDER + `, $4::json
 			FROM permitted, next_order
 			RETURNING ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SwitchPanelsTable + `
+			SET ` + schema.SwitchPanels_SWITCHES_REVISION + ` = ` + schema.SwitchPanels_SWITCHES_REVISION + ` + 1
+			WHERE ` + schema.SwitchPanels_ID + ` = $1 AND EXISTS (SELECT 1 FROM inserted)
+			RETURNING ` + schema.SwitchPanels_SWITCHES_REVISION + `
 		)
-		SELECT ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + ` FROM inserted
+		SELECT ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `, ` + schema.SwitchPanels_SWITCHES_REVISION + ` FROM inserted, bumped
 	`
 
 	sw := &models.Switch{Name: name, SwitchPanelId: switchPanelId, Attributes: attributes}
 
 	err := s.pool.QueryRow(ctx, query, switchPanelId, userEmail, name, attributes).
-		Scan(&sw.Id, &sw.SpaceGroupId, &sw.DisplayOrder)
+		Scan(&sw.Id, &sw.SpaceGroupId, &sw.DisplayOrder, &sw.SwitchesRevision)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -132,7 +140,7 @@ func (s *pgSwitches) MoveSwitch(ctx context.Context, userEmail string, switchId 
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(sw.AllValues()...); err != nil {
+		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -155,10 +163,44 @@ func (s *pgSwitches) MoveSwitch(ctx context.Context, userEmail string, switchId 
 }
 
 func (s *pgSwitches) SetSwitch(ctx context.Context, userEmail string, switchId models.SwitchId, name *string, attributes models.Attributes) (*models.Switch, error) {
-	query := `SELECT ` + schema.FnSetSwitch_OUTPUTS + ` FROM ` + schema.FnSetSwitch + `($1, $2, $3, $4)`
+	query := `
+		WITH permitted AS (
+			SELECT ` + schema.FullSwitches_SWITCH_PANEL_ID + `
+			FROM ` + schema.SwitchesTable + `
+			JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
+			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Switches + `
+			WHERE ` + schema.FullSwitches_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
+			FOR UPDATE OF ` + schema.SwitchPanelsTable + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SwitchPanelsTable + `
+			SET ` + schema.SwitchPanels_SWITCHES_REVISION + ` = ` + schema.SwitchPanels_SWITCHES_REVISION + ` + CASE WHEN $3::varchar IS NULL THEN 0 ELSE 1 END
+			FROM permitted
+			WHERE ` + schema.FullSwitchPanels_ID + ` = permitted.` + schema.Switches_SWITCH_PANEL_ID + `
+			RETURNING ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
+		),
+		updated AS (
+			UPDATE ` + schema.SwitchesTable + `
+			SET ` + schema.Switches_NAME + ` = COALESCE($3, ` + schema.Switches_NAME + `),
+				` + schema.Switches_ATTRIBUTES + ` = COALESCE($4::json, ` + schema.Switches_ATTRIBUTES + `),
+				` + schema.Switches_ATTRIBUTES_VERSION + ` = ` + schema.Switches_ATTRIBUTES_VERSION + ` + CASE WHEN $4::json IS NULL THEN 0 ELSE 1 END
+			WHERE ` + schema.Switches_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
+			RETURNING ` + models.SWITCH_ALL_COLUMNS + `
+		)
+		SELECT
+			updated.` + schema.Switches_ID + `,
+			updated.` + schema.Switches_NAME + `,
+			updated.` + schema.Switches_SWITCH_PANEL_ID + `,
+			updated.` + schema.Switches_SPACE_GROUP_ID + `,
+			updated.` + schema.Switches_DISPLAY_ORDER + `,
+			updated.` + schema.Switches_ATTRIBUTES + `,
+			bumped.` + schema.SwitchPanels_SWITCHES_REVISION + `
+		FROM updated
+		CROSS JOIN bumped
+	`
 
 	sw := &models.Switch{}
-	err := s.pool.QueryRow(ctx, query, userEmail, switchId, name, attributes).Scan(sw.AllValues()...)
+	err := s.pool.QueryRow(ctx, query, switchId, userEmail, name, attributes).Scan(append(sw.AllValues(), &sw.SwitchesRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -183,7 +225,7 @@ func (s *pgSwitches) DelSwitch(ctx context.Context, userEmail string, switchId m
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(sw.AllValues()...); err != nil {
+		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision)...); err != nil {
 			return nil, err
 		}
 		sw.Build()

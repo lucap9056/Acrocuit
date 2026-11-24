@@ -21,7 +21,7 @@ func (d *pgDevices) GetDevices(ctx context.Context, userEmail string, spaceId mo
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `
 		FROM ` + schema.DevicesTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces
 	if includePosition {
@@ -43,7 +43,7 @@ func (d *pgDevices) GetDevices(ctx context.Context, userEmail string, spaceId mo
 	devices := make([]models.Device, 0)
 	for rows.Next() {
 		var device models.Device
-		if err := rows.Scan(device.Values(fields)...); err != nil {
+		if err := rows.Scan(append(device.Values(fields), &device.DevicesRevision)...); err != nil {
 			return nil, err
 		}
 		device.Build()
@@ -59,7 +59,7 @@ func (d *pgDevices) GetDevice(ctx context.Context, userEmail string, deviceId mo
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `
 		FROM ` + schema.DevicesTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces
 	if includePosition {
@@ -73,7 +73,7 @@ func (d *pgDevices) GetDevice(ctx context.Context, userEmail string, deviceId mo
 		  )`
 
 	var device models.Device
-	err = d.pool.QueryRow(ctx, query, deviceId, userEmail, models.PublicAccessEmail).Scan(device.Values(fields)...)
+	err = d.pool.QueryRow(ctx, query, deviceId, userEmail, models.PublicAccessEmail).Scan(append(device.Values(fields), &device.DevicesRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -111,13 +111,19 @@ func (d *pgDevices) AddDevice(ctx context.Context, userEmail string, spaceId mod
 		FROM inserted_device
 		WHERE $4::int IS NOT NULL
 		RETURNING ` + schema.DevicePositions_DEVICE_ID + `
+	),
+	bumped AS (
+		UPDATE ` + schema.SpacesTable + `
+		SET ` + schema.Spaces_DEVICES_REVISION + ` = ` + schema.Spaces_DEVICES_REVISION + ` + 1
+		WHERE ` + schema.Spaces_ID + ` = $1 AND EXISTS (SELECT 1 FROM inserted_device)
+		RETURNING ` + schema.Spaces_DEVICES_REVISION + `
 	)
-	SELECT ` + schema.Devices_ID + ` FROM inserted_device;
+	SELECT ` + schema.Devices_ID + `, ` + schema.Spaces_DEVICES_REVISION + ` FROM inserted_device, bumped;
 	`
 
 	device := &models.Device{Name: name, SpaceId: spaceId, Position: position, Attributes: attributes}
 
-	err := d.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&device.Id)
+	err := d.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&device.Id, &device.DevicesRevision)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, repository.ErrNotFound
@@ -138,12 +144,19 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 
 	query := `
 		WITH permitted AS (
-			SELECT ` + schema.FullDevices_ID + `
+			SELECT ` + schema.FullDevices_SPACE_ID + `
 			FROM ` + schema.DevicesTable + `
 			JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces + `
 			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
 			WHERE ` + schema.FullDevices_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
 			FOR UPDATE OF ` + schema.SpacesTable + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SpacesTable + `
+			SET ` + schema.Spaces_DEVICES_REVISION + ` = ` + schema.Spaces_DEVICES_REVISION + ` + CASE WHEN $3::varchar IS NULL AND $4::integer IS NULL THEN 0 ELSE 1 END
+			FROM permitted
+			WHERE ` + schema.FullSpaces_ID + ` = permitted.` + schema.Devices_SPACE_ID + `
+			RETURNING ` + schema.FullSpaces_DEVICES_REVISION + `
 		),
 		permitted_update AS (
 			UPDATE ` + schema.DevicesTable + `
@@ -174,15 +187,17 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 			permitted_update.` + schema.Devices_ATTRIBUTES + `,
 			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_X + `, current_position.` + schema.DevicePositions_POSITION_X + `),
 			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_Y + `, current_position.` + schema.DevicePositions_POSITION_Y + `),
-			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_Z + `, current_position.` + schema.DevicePositions_POSITION_Z + `)
+			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_Z + `, current_position.` + schema.DevicePositions_POSITION_Z + `),
+			bumped.` + schema.Spaces_DEVICES_REVISION + `
 		FROM permitted_update
+		CROSS JOIN bumped
 		LEFT JOIN current_position ON true
 		LEFT JOIN upserted_position ON true
 	`
 
 	device := &models.Device{Id: deviceId}
 
-	err := d.pool.QueryRow(ctx, query, deviceId, userEmail, name, posX, posY, posZ, attributes).Scan(device.ValuesWithPosition()...)
+	err := d.pool.QueryRow(ctx, query, deviceId, userEmail, name, posX, posY, posZ, attributes).Scan(append(device.ValuesWithPosition(), &device.DevicesRevision)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -199,24 +214,69 @@ func (d *pgDevices) SetDevicePosition(ctx context.Context, userEmail string, dev
 	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil)
 }
 
-func (d *pgDevices) DelDevice(ctx context.Context, userEmail string, deviceId models.DeviceId) error {
-	query := `
-		DELETE FROM ` + schema.DevicesTable + `
-		WHERE ` + schema.FullDevices_ID + ` = $1 AND EXISTS (
-			SELECT 1 FROM ` + schema.SpacesTable + `
-			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
-			WHERE ` + schema.JoinDevices_Spaces + ` AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
-		)
-	`
-	t, err := d.pool.Exec(ctx, query, deviceId, userEmail)
+func (d *pgDevices) DelDevice(ctx context.Context, userEmail string, deviceId models.DeviceId) ([]models.Device, error) {
+	tx, err := d.pool.Begin(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if t.RowsAffected() == 0 {
-		return repository.ErrNotFound
+	defer tx.Rollback(ctx)
+
+	query := `
+		WITH permitted AS (
+			SELECT ` + schema.FullDevices_SPACE_ID + `
+			FROM ` + schema.DevicesTable + `
+			JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces + `
+			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Spaces + `
+			WHERE ` + schema.FullDevices_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
+			FOR UPDATE OF ` + schema.SpacesTable + `
+		),
+		deleted AS (
+			DELETE FROM ` + schema.DevicesTable + `
+			WHERE ` + schema.Devices_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
+			RETURNING ` + schema.Devices_SPACE_ID + `
+		)
+		UPDATE ` + schema.SpacesTable + `
+		SET ` + schema.Spaces_DEVICES_REVISION + ` = ` + schema.Spaces_DEVICES_REVISION + ` + 1
+		FROM deleted
+		WHERE ` + schema.FullSpaces_ID + ` = deleted.` + schema.Devices_SPACE_ID + `
+		RETURNING ` + schema.FullSpaces_ID + `, ` + schema.FullSpaces_DEVICES_REVISION
+
+	var spaceId models.SpaceId
+	var revision int
+	err = tx.QueryRow(ctx, query, deviceId, userEmail).Scan(&spaceId, &revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
 	}
 
-	return nil
+	remaining := `SELECT ` + models.DEVICE_WITH_POSITION_COLUMNS + `
+		FROM ` + schema.DevicesTable + `
+		LEFT JOIN ` + schema.DevicePositionsTable + ` ON ` + schema.JoinDevicePositions_Devices + `
+		WHERE ` + schema.FullDevices_SPACE_ID + ` = $1
+		ORDER BY ` + schema.FullDevices_ID
+
+	rows, err := tx.Query(ctx, remaining, spaceId)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	devices := make([]models.Device, 0)
+	for rows.Next() {
+		device := models.Device{DevicesRevision: revision}
+		if err := rows.Scan(device.ValuesWithPosition()...); err != nil {
+			return nil, err
+		}
+		device.Build()
+		devices = append(devices, device)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return devices, tx.Commit(ctx)
 }
 
 func (d *pgDevices) GetDeviceSwitches(ctx context.Context, userEmail string, deviceId models.DeviceId, include string) ([]models.LinkedSwitch, error) {

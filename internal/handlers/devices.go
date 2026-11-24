@@ -107,12 +107,13 @@ func (ctr *devicesController) DelDevice(c *gin.Context) {
 		return
 	}
 
-	if err := ctr.Devices.DelDevice(c.Request.Context(), userEmail, deviceId); err != nil {
+	devices, err := ctr.Devices.DelDevice(c.Request.Context(), userEmail, deviceId)
+	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
 
-	response.Empty(c, http.StatusOK)
+	response.OK(c, devices)
 }
 
 func (ctr *devicesController) GetDeviceSwitches(c *gin.Context) {

@@ -99,7 +99,7 @@ func spaceShape() shape {
 		"name":                        text,
 		"display_order":               integer,
 		"background_image_updated_at": integer,
-		"space_group":                 nullable(refShape()),
+		"space_group":                 nullable(refShape("spaces_revision")),
 	})
 }
 
@@ -111,9 +111,10 @@ func positionShape() shape {
 	})
 }
 
-func refShape() shape {
+func refShape(revision string) shape {
 	return object(map[string]shape{
-		"id": text,
+		"id":     text,
+		revision: integer,
 	})
 }
 
@@ -130,7 +131,7 @@ func switchPanelShapeWith(attributesShape shape) shape {
 		"id":         text,
 		"name":       text,
 		"attributes": attributesShape,
-		"space":      nullable(refShape()),
+		"space":      nullable(refShape("switch_panels_revision")),
 		"position":   nullable(positionShape()),
 	})
 }
@@ -141,7 +142,7 @@ func switchShape() shape {
 		"name":          text,
 		"display_order": integer,
 		"attributes":    attributes,
-		"switch_panel":  nullable(refShape()),
+		"switch_panel":  nullable(refShape("switches_revision")),
 	})
 }
 
@@ -161,7 +162,7 @@ func linkedSwitchShape() shape {
 		"name":          text,
 		"display_order": integer,
 		"attributes":    attributes,
-		"switch_panel":  nullable(refShape()),
+		"switch_panel":  nullable(refShape("switches_revision")),
 		"link": object(map[string]shape{
 			"attributes": attributes,
 		}),
@@ -173,7 +174,7 @@ func deviceShape() shape {
 		"id":         text,
 		"name":       text,
 		"attributes": attributes,
-		"space":      nullable(refShape()),
+		"space":      nullable(refShape("devices_revision")),
 		"position":   nullable(positionShape()),
 	})
 }

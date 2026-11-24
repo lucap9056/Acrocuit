@@ -174,22 +174,49 @@ func (d *sqliteDevices) SetDevicePosition(ctx context.Context, userEmail string,
 	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil)
 }
 
-func (d *sqliteDevices) DelDevice(ctx context.Context, _ string, deviceId models.DeviceId) error {
-	query := `DELETE FROM ` + schema.DevicesTable + ` WHERE ` + schema.Devices_ID + ` = $1`
-	result, err := d.db.ExecContext(ctx, query, deviceId)
+func (d *sqliteDevices) DelDevice(ctx context.Context, _ string, deviceId models.DeviceId) ([]models.Device, error) {
+	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	query := `DELETE FROM ` + schema.DevicesTable + ` WHERE ` + schema.Devices_ID + ` = $1 RETURNING ` + schema.Devices_SPACE_ID
+	var spaceId models.SpaceId
+	err = tx.QueryRowContext(ctx, query, deviceId).Scan(&spaceId)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, repository.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
 	}
 
-	affected, err := result.RowsAffected()
+	remaining := `SELECT ` + models.DEVICE_WITH_POSITION_COLUMNS + `
+		FROM ` + schema.DevicesTable + `
+		LEFT JOIN ` + schema.DevicePositionsTable + ` ON ` + schema.JoinDevicePositions_Devices + `
+		WHERE ` + schema.FullDevices_SPACE_ID + ` = $1
+		ORDER BY ` + schema.FullDevices_ID
+
+	rows, err := tx.QueryContext(ctx, remaining, spaceId)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if affected == 0 {
-		return repository.ErrNotFound
+	defer rows.Close()
+
+	devices := make([]models.Device, 0)
+	for rows.Next() {
+		var device models.Device
+		if err := rows.Scan(device.ValuesWithPosition()...); err != nil {
+			return nil, err
+		}
+		device.Build()
+		devices = append(devices, device)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
-	return nil
+	return devices, tx.Commit()
 }
 
 func (d *sqliteDevices) GetDeviceSwitches(ctx context.Context, _ string, deviceId models.DeviceId, include string) ([]models.LinkedSwitch, error) {
