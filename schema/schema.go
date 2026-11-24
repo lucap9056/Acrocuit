@@ -30,9 +30,10 @@ const (
 
 	AttributesMaxBytes = 2048
 
-	SpaceGroupsTable = "space_groups"
-	SpaceGroups_ID   = baseId
-	SpaceGroups_NAME = baseName
+	SpaceGroupsTable            = "space_groups"
+	SpaceGroups_ID              = baseId
+	SpaceGroups_NAME            = baseName
+	SpaceGroups_SPACES_REVISION = "spaces_revision"
 
 	SpacesTable                        = "spaces"
 	Spaces_ID                          = baseId
@@ -40,6 +41,8 @@ const (
 	Spaces_SPACE_GROUP_ID              = baseSpaceGroupID
 	Spaces_DISPLAY_ORDER               = baseDisplayOrder
 	Spaces_BACKGROUND_IMAGE_UPDATED_AT = "background_image_updated_at"
+	Spaces_SWITCH_PANELS_REVISION      = "switch_panels_revision"
+	Spaces_DEVICES_REVISION            = "devices_revision"
 
 	SwitchPanelsTable               = "switch_panels"
 	SwitchPanels_ID                 = baseId
@@ -48,6 +51,7 @@ const (
 	SwitchPanels_SPACE_GROUP_ID     = baseSpaceGroupID
 	SwitchPanels_ATTRIBUTES         = baseAttributes
 	SwitchPanels_ATTRIBUTES_VERSION = baseAttributesVersion
+	SwitchPanels_SWITCHES_REVISION  = "switches_revision"
 
 	SwitchPanelPositionsTable            = "switch_panel_positions"
 	SwitchPanelPositions_SWITCH_PANEL_ID = baseSwitchPanelID
@@ -105,14 +109,17 @@ const (
 )
 
 const (
-	FullSpaceGroups_ID   = SpaceGroupsTable + "." + SpaceGroups_ID
-	FullSpaceGroups_NAME = SpaceGroupsTable + "." + SpaceGroups_NAME
+	FullSpaceGroups_ID              = SpaceGroupsTable + "." + SpaceGroups_ID
+	FullSpaceGroups_NAME            = SpaceGroupsTable + "." + SpaceGroups_NAME
+	FullSpaceGroups_SPACES_REVISION = SpaceGroupsTable + "." + SpaceGroups_SPACES_REVISION
 
 	FullSpaces_ID                          = SpacesTable + "." + Spaces_ID
 	FullSpaces_NAME                        = SpacesTable + "." + Spaces_NAME
 	FullSpaces_SPACE_GROUP_ID              = SpacesTable + "." + Spaces_SPACE_GROUP_ID
 	FullSpaces_DISPLAY_ORDER               = SpacesTable + "." + Spaces_DISPLAY_ORDER
 	FullSpaces_BACKGROUND_IMAGE_UPDATED_AT = SpacesTable + "." + Spaces_BACKGROUND_IMAGE_UPDATED_AT
+	FullSpaces_SWITCH_PANELS_REVISION      = SpacesTable + "." + Spaces_SWITCH_PANELS_REVISION
+	FullSpaces_DEVICES_REVISION            = SpacesTable + "." + Spaces_DEVICES_REVISION
 
 	FullSwitchPanels_ID                 = SwitchPanelsTable + "." + SwitchPanels_ID
 	FullSwitchPanels_NAME               = SwitchPanelsTable + "." + SwitchPanels_NAME
@@ -120,6 +127,7 @@ const (
 	FullSwitchPanels_SPACE_GROUP_ID     = SwitchPanelsTable + "." + SwitchPanels_SPACE_GROUP_ID
 	FullSwitchPanels_ATTRIBUTES         = SwitchPanelsTable + "." + SwitchPanels_ATTRIBUTES
 	FullSwitchPanels_ATTRIBUTES_VERSION = SwitchPanelsTable + "." + SwitchPanels_ATTRIBUTES_VERSION
+	FullSwitchPanels_SWITCHES_REVISION  = SwitchPanelsTable + "." + SwitchPanels_SWITCHES_REVISION
 
 	FullSwitchPanelPositions_SWITCH_PANEL_ID = SwitchPanelPositionsTable + "." + SwitchPanelPositions_SWITCH_PANEL_ID
 	FullSwitchPanelPositions_POSITION_X      = SwitchPanelPositionsTable + "." + SwitchPanelPositions_POSITION_X
@@ -179,6 +187,7 @@ const (
 	JoinDeviceSwitches_Switches           = FullDeviceSwitches_SWITCH_ID + " = " + FullSwitches_ID
 	JoinSpaceGroupACLs_SwitchLinks        = FullSpaceGroupACLs_SPACE_GROUP_ID + " = " + FullSwitchLinks_SPACE_GROUP_ID
 	JoinSpaceGroupACLs_SpaceGroups        = FullSpaceGroupACLs_SPACE_GROUP_ID + " = " + FullSpaceGroups_ID
+	JoinSpaces_SpaceGroups                = FullSpaces_SPACE_GROUP_ID + " = " + FullSpaceGroups_ID
 )
 
 const (
@@ -203,9 +212,10 @@ var funcMap = template.FuncMap{
 	},
 	SpaceGroupsTable: func() map[string]string {
 		return map[string]string{
-			baseTable:        SpaceGroupsTable,
-			SpaceGroups_ID:   SpaceGroups_ID,
-			SpaceGroups_NAME: SpaceGroups_NAME,
+			baseTable:                   SpaceGroupsTable,
+			SpaceGroups_ID:              SpaceGroups_ID,
+			SpaceGroups_NAME:            SpaceGroups_NAME,
+			SpaceGroups_SPACES_REVISION: SpaceGroups_SPACES_REVISION,
 		}
 	},
 	SpacesTable: func() map[string]string {
@@ -216,6 +226,8 @@ var funcMap = template.FuncMap{
 			Spaces_SPACE_GROUP_ID:              Spaces_SPACE_GROUP_ID,
 			Spaces_DISPLAY_ORDER:               Spaces_DISPLAY_ORDER,
 			Spaces_BACKGROUND_IMAGE_UPDATED_AT: Spaces_BACKGROUND_IMAGE_UPDATED_AT,
+			Spaces_SWITCH_PANELS_REVISION:      Spaces_SWITCH_PANELS_REVISION,
+			Spaces_DEVICES_REVISION:            Spaces_DEVICES_REVISION,
 		}
 	},
 	SwitchPanelsTable: func() map[string]string {
@@ -227,6 +239,7 @@ var funcMap = template.FuncMap{
 			SwitchPanels_SPACE_GROUP_ID:     SwitchPanels_SPACE_GROUP_ID,
 			SwitchPanels_ATTRIBUTES:         SwitchPanels_ATTRIBUTES,
 			SwitchPanels_ATTRIBUTES_VERSION: SwitchPanels_ATTRIBUTES_VERSION,
+			SwitchPanels_SWITCHES_REVISION:  SwitchPanels_SWITCHES_REVISION,
 		}
 	},
 	SwitchPanelPositionsTable: func() map[string]string {

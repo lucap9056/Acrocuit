@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS {{space_groups.table}} (
     {{space_groups.id}} UUID PRIMARY KEY DEFAULT uuidv7(),
-    {{space_groups.name}} VARCHAR(255) NOT NULL
+    {{space_groups.name}} VARCHAR(255) NOT NULL,
+    {{space_groups.spaces_revision}} INT NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS {{spaces.table}} (
@@ -9,6 +10,8 @@ CREATE TABLE IF NOT EXISTS {{spaces.table}} (
     {{spaces.space_group_id}} UUID NOT NULL,
     {{spaces.display_order}} INT NOT NULL,
     {{spaces.background_image_updated_at}} BIGINT NOT NULL,
+    {{spaces.switch_panels_revision}} INT NOT NULL DEFAULT 1,
+    {{spaces.devices_revision}} INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_spaces_space_group FOREIGN KEY ({{spaces.space_group_id}}) REFERENCES {{space_groups.table}}({{space_groups.id}}) ON DELETE CASCADE,
     CONSTRAINT uq_spaces_space_group_display_order UNIQUE ({{spaces.space_group_id}}, {{spaces.display_order}}) DEFERRABLE INITIALLY IMMEDIATE,
     CONSTRAINT uq_spaces_id_space_group_id UNIQUE ({{spaces.id}}, {{spaces.space_group_id}})
@@ -30,6 +33,7 @@ CREATE TABLE IF NOT EXISTS {{switch_panels.table}} (
     {{switch_panels.space_group_id}} UUID NOT NULL,
     {{switch_panels.attributes}} JSON NOT NULL DEFAULT '{}',
     {{switch_panels.attributes_version}} INT NOT NULL DEFAULT 1,
+    {{switch_panels.switches_revision}} INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_switch_panels_space FOREIGN KEY ({{switch_panels.space_id}}, {{switch_panels.space_group_id}}) REFERENCES {{spaces.table}}({{spaces.id}}, {{spaces.space_group_id}}) ON DELETE CASCADE,
     CONSTRAINT uq_switch_panels_id_space_group_id UNIQUE ({{switch_panels.id}}, {{switch_panels.space_group_id}}),
     CONSTRAINT chk_switch_panels_attributes CHECK (
@@ -139,3 +143,7 @@ ALTER TABLE {{switches.table}} ADD COLUMN IF NOT EXISTS {{switches.attributes_ve
 ALTER TABLE {{switch_links.table}} ADD COLUMN IF NOT EXISTS {{switch_links.attributes_version}} INT NOT NULL DEFAULT 1;
 ALTER TABLE {{devices.table}} ADD COLUMN IF NOT EXISTS {{devices.attributes_version}} INT NOT NULL DEFAULT 1;
 ALTER TABLE {{device_switches.table}} ADD COLUMN IF NOT EXISTS {{device_switches.attributes_version}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{space_groups.table}} ADD COLUMN IF NOT EXISTS {{space_groups.spaces_revision}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{spaces.table}} ADD COLUMN IF NOT EXISTS {{spaces.switch_panels_revision}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{spaces.table}} ADD COLUMN IF NOT EXISTS {{spaces.devices_revision}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{switch_panels.table}} ADD COLUMN IF NOT EXISTS {{switch_panels.switches_revision}} INT NOT NULL DEFAULT 1;
