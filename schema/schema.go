@@ -13,19 +13,20 @@ var rawPostgresSchema string
 var rawSQLiteSchema string
 
 const (
-	baseTable         = "table"
-	baseId            = "id"
-	baseName          = "name"
-	baseSpaceGroupID  = "space_group_id"
-	baseSpaceID       = "space_id"
-	baseSwitchPanelID = "switch_panel_id"
-	baseDisplayOrder  = "display_order"
-	basePositionX     = "position_x"
-	basePositionY     = "position_y"
-	basePositionZ     = "position_z"
-	baseDeviceID      = "device_id"
-	baseSwitchID      = "switch_id"
-	baseAttributes    = "attributes"
+	baseTable             = "table"
+	baseId                = "id"
+	baseName              = "name"
+	baseSpaceGroupID      = "space_group_id"
+	baseSpaceID           = "space_id"
+	baseSwitchPanelID     = "switch_panel_id"
+	baseDisplayOrder      = "display_order"
+	basePositionX         = "position_x"
+	basePositionY         = "position_y"
+	basePositionZ         = "position_z"
+	baseDeviceID          = "device_id"
+	baseSwitchID          = "switch_id"
+	baseAttributes        = "attributes"
+	baseAttributesVersion = "attributes_version"
 
 	AttributesMaxBytes = 2048
 
@@ -40,12 +41,13 @@ const (
 	Spaces_DISPLAY_ORDER               = baseDisplayOrder
 	Spaces_BACKGROUND_IMAGE_UPDATED_AT = "background_image_updated_at"
 
-	SwitchPanelsTable           = "switch_panels"
-	SwitchPanels_ID             = baseId
-	SwitchPanels_NAME           = baseName
-	SwitchPanels_SPACE_ID       = baseSpaceID
-	SwitchPanels_SPACE_GROUP_ID = baseSpaceGroupID
-	SwitchPanels_ATTRIBUTES     = baseAttributes
+	SwitchPanelsTable               = "switch_panels"
+	SwitchPanels_ID                 = baseId
+	SwitchPanels_NAME               = baseName
+	SwitchPanels_SPACE_ID           = baseSpaceID
+	SwitchPanels_SPACE_GROUP_ID     = baseSpaceGroupID
+	SwitchPanels_ATTRIBUTES         = baseAttributes
+	SwitchPanels_ATTRIBUTES_VERSION = baseAttributesVersion
 
 	SwitchPanelPositionsTable            = "switch_panel_positions"
 	SwitchPanelPositions_SWITCH_PANEL_ID = baseSwitchPanelID
@@ -53,30 +55,33 @@ const (
 	SwitchPanelPositions_POSITION_Y      = basePositionY
 	SwitchPanelPositions_POSITION_Z      = basePositionZ
 
-	SwitchesTable            = "switches"
-	Switches_ID              = baseId
-	Switches_NAME            = baseName
-	Switches_SWITCH_PANEL_ID = baseSwitchPanelID
-	Switches_SPACE_GROUP_ID  = baseSpaceGroupID
-	Switches_DISPLAY_ORDER   = baseDisplayOrder
-	Switches_ATTRIBUTES      = baseAttributes
+	SwitchesTable               = "switches"
+	Switches_ID                 = baseId
+	Switches_NAME               = baseName
+	Switches_SWITCH_PANEL_ID    = baseSwitchPanelID
+	Switches_SPACE_GROUP_ID     = baseSpaceGroupID
+	Switches_DISPLAY_ORDER      = baseDisplayOrder
+	Switches_ATTRIBUTES         = baseAttributes
+	Switches_ATTRIBUTES_VERSION = baseAttributesVersion
 
 	SwitchLinksTable                 = "switch_links"
 	SwitchLinks_UPSTREAM_SWITCH_ID   = "upstream_switch_id"
 	SwitchLinks_DOWNSTREAM_SWITCH_ID = "downstream_switch_id"
 	SwitchLinks_SPACE_GROUP_ID       = baseSpaceGroupID
 	SwitchLinks_ATTRIBUTES           = baseAttributes
+	SwitchLinks_ATTRIBUTES_VERSION   = baseAttributesVersion
 
 	SpaceBackgroundImagesTable         = "space_background_images"
 	SpaceBackgroundImages_SPACE_ID     = baseSpaceID
 	SpaceBackgroundImages_CONTENT_TYPE = "content_type"
 	SpaceBackgroundImages_DATA         = "data"
 
-	DevicesTable       = "devices"
-	Devices_ID         = baseId
-	Devices_NAME       = baseName
-	Devices_SPACE_ID   = baseSpaceID
-	Devices_ATTRIBUTES = baseAttributes
+	DevicesTable               = "devices"
+	Devices_ID                 = baseId
+	Devices_NAME               = baseName
+	Devices_SPACE_ID           = baseSpaceID
+	Devices_ATTRIBUTES         = baseAttributes
+	Devices_ATTRIBUTES_VERSION = baseAttributesVersion
 
 	DevicePositionsTable       = "device_positions"
 	DevicePositions_DEVICE_ID  = baseDeviceID
@@ -84,10 +89,11 @@ const (
 	DevicePositions_POSITION_Y = basePositionY
 	DevicePositions_POSITION_Z = basePositionZ
 
-	DeviceSwitchesTable       = "device_switches"
-	DeviceSwitches_DEVICE_ID  = baseDeviceID
-	DeviceSwitches_SWITCH_ID  = baseSwitchID
-	DeviceSwitches_ATTRIBUTES = baseAttributes
+	DeviceSwitchesTable               = "device_switches"
+	DeviceSwitches_DEVICE_ID          = baseDeviceID
+	DeviceSwitches_SWITCH_ID          = baseSwitchID
+	DeviceSwitches_ATTRIBUTES         = baseAttributes
+	DeviceSwitches_ATTRIBUTES_VERSION = baseAttributesVersion
 
 	SpaceGroupACLsTable           = "space_group_acls"
 	SpaceGroupACLs_USER_EMAIL     = "user_email"
@@ -108,46 +114,51 @@ const (
 	FullSpaces_DISPLAY_ORDER               = SpacesTable + "." + Spaces_DISPLAY_ORDER
 	FullSpaces_BACKGROUND_IMAGE_UPDATED_AT = SpacesTable + "." + Spaces_BACKGROUND_IMAGE_UPDATED_AT
 
-	FullSwitchPanels_ID             = SwitchPanelsTable + "." + SwitchPanels_ID
-	FullSwitchPanels_NAME           = SwitchPanelsTable + "." + SwitchPanels_NAME
-	FullSwitchPanels_SPACE_ID       = SwitchPanelsTable + "." + SwitchPanels_SPACE_ID
-	FullSwitchPanels_SPACE_GROUP_ID = SwitchPanelsTable + "." + SwitchPanels_SPACE_GROUP_ID
-	FullSwitchPanels_ATTRIBUTES     = SwitchPanelsTable + "." + SwitchPanels_ATTRIBUTES
+	FullSwitchPanels_ID                 = SwitchPanelsTable + "." + SwitchPanels_ID
+	FullSwitchPanels_NAME               = SwitchPanelsTable + "." + SwitchPanels_NAME
+	FullSwitchPanels_SPACE_ID           = SwitchPanelsTable + "." + SwitchPanels_SPACE_ID
+	FullSwitchPanels_SPACE_GROUP_ID     = SwitchPanelsTable + "." + SwitchPanels_SPACE_GROUP_ID
+	FullSwitchPanels_ATTRIBUTES         = SwitchPanelsTable + "." + SwitchPanels_ATTRIBUTES
+	FullSwitchPanels_ATTRIBUTES_VERSION = SwitchPanelsTable + "." + SwitchPanels_ATTRIBUTES_VERSION
 
 	FullSwitchPanelPositions_SWITCH_PANEL_ID = SwitchPanelPositionsTable + "." + SwitchPanelPositions_SWITCH_PANEL_ID
 	FullSwitchPanelPositions_POSITION_X      = SwitchPanelPositionsTable + "." + SwitchPanelPositions_POSITION_X
 	FullSwitchPanelPositions_POSITION_Y      = SwitchPanelPositionsTable + "." + SwitchPanelPositions_POSITION_Y
 	FullSwitchPanelPositions_POSITION_Z      = SwitchPanelPositionsTable + "." + SwitchPanelPositions_POSITION_Z
 
-	FullSwitches_ID              = SwitchesTable + "." + Switches_ID
-	FullSwitches_NAME            = SwitchesTable + "." + Switches_NAME
-	FullSwitches_SWITCH_PANEL_ID = SwitchesTable + "." + Switches_SWITCH_PANEL_ID
-	FullSwitches_SPACE_GROUP_ID  = SwitchesTable + "." + Switches_SPACE_GROUP_ID
-	FullSwitches_DISPLAY_ORDER   = SwitchesTable + "." + Switches_DISPLAY_ORDER
-	FullSwitches_ATTRIBUTES      = SwitchesTable + "." + Switches_ATTRIBUTES
+	FullSwitches_ID                 = SwitchesTable + "." + Switches_ID
+	FullSwitches_NAME               = SwitchesTable + "." + Switches_NAME
+	FullSwitches_SWITCH_PANEL_ID    = SwitchesTable + "." + Switches_SWITCH_PANEL_ID
+	FullSwitches_SPACE_GROUP_ID     = SwitchesTable + "." + Switches_SPACE_GROUP_ID
+	FullSwitches_DISPLAY_ORDER      = SwitchesTable + "." + Switches_DISPLAY_ORDER
+	FullSwitches_ATTRIBUTES         = SwitchesTable + "." + Switches_ATTRIBUTES
+	FullSwitches_ATTRIBUTES_VERSION = SwitchesTable + "." + Switches_ATTRIBUTES_VERSION
 
 	FullSwitchLinks_UPSTREAM_SWITCH_ID   = SwitchLinksTable + "." + SwitchLinks_UPSTREAM_SWITCH_ID
 	FullSwitchLinks_DOWNSTREAM_SWITCH_ID = SwitchLinksTable + "." + SwitchLinks_DOWNSTREAM_SWITCH_ID
 	FullSwitchLinks_SPACE_GROUP_ID       = SwitchLinksTable + "." + SwitchLinks_SPACE_GROUP_ID
 	FullSwitchLinks_ATTRIBUTES           = SwitchLinksTable + "." + SwitchLinks_ATTRIBUTES
+	FullSwitchLinks_ATTRIBUTES_VERSION   = SwitchLinksTable + "." + SwitchLinks_ATTRIBUTES_VERSION
 
 	FullSpaceBackgroundImages_SPACE_ID     = SpaceBackgroundImagesTable + "." + SpaceBackgroundImages_SPACE_ID
 	FullSpaceBackgroundImages_CONTENT_TYPE = SpaceBackgroundImagesTable + "." + SpaceBackgroundImages_CONTENT_TYPE
 	FullSpaceBackgroundImages_DATA         = SpaceBackgroundImagesTable + "." + SpaceBackgroundImages_DATA
 
-	FullDevices_ID         = DevicesTable + "." + Devices_ID
-	FullDevices_NAME       = DevicesTable + "." + Devices_NAME
-	FullDevices_SPACE_ID   = DevicesTable + "." + Devices_SPACE_ID
-	FullDevices_ATTRIBUTES = DevicesTable + "." + Devices_ATTRIBUTES
+	FullDevices_ID                 = DevicesTable + "." + Devices_ID
+	FullDevices_NAME               = DevicesTable + "." + Devices_NAME
+	FullDevices_SPACE_ID           = DevicesTable + "." + Devices_SPACE_ID
+	FullDevices_ATTRIBUTES         = DevicesTable + "." + Devices_ATTRIBUTES
+	FullDevices_ATTRIBUTES_VERSION = DevicesTable + "." + Devices_ATTRIBUTES_VERSION
 
 	FullDevicePositions_DEVICE_ID  = DevicePositionsTable + "." + DevicePositions_DEVICE_ID
 	FullDevicePositions_POSITION_X = DevicePositionsTable + "." + DevicePositions_POSITION_X
 	FullDevicePositions_POSITION_Y = DevicePositionsTable + "." + DevicePositions_POSITION_Y
 	FullDevicePositions_POSITION_Z = DevicePositionsTable + "." + DevicePositions_POSITION_Z
 
-	FullDeviceSwitches_DEVICE_ID  = DeviceSwitchesTable + "." + DeviceSwitches_DEVICE_ID
-	FullDeviceSwitches_SWITCH_ID  = DeviceSwitchesTable + "." + DeviceSwitches_SWITCH_ID
-	FullDeviceSwitches_ATTRIBUTES = DeviceSwitchesTable + "." + DeviceSwitches_ATTRIBUTES
+	FullDeviceSwitches_DEVICE_ID          = DeviceSwitchesTable + "." + DeviceSwitches_DEVICE_ID
+	FullDeviceSwitches_SWITCH_ID          = DeviceSwitchesTable + "." + DeviceSwitches_SWITCH_ID
+	FullDeviceSwitches_ATTRIBUTES         = DeviceSwitchesTable + "." + DeviceSwitches_ATTRIBUTES
+	FullDeviceSwitches_ATTRIBUTES_VERSION = DeviceSwitchesTable + "." + DeviceSwitches_ATTRIBUTES_VERSION
 
 	FullSpaceGroupACLs_USER_EMAIL     = SpaceGroupACLsTable + "." + SpaceGroupACLs_USER_EMAIL
 	FullSpaceGroupACLs_SPACE_GROUP_ID = SpaceGroupACLsTable + "." + SpaceGroupACLs_SPACE_GROUP_ID
@@ -209,12 +220,13 @@ var funcMap = template.FuncMap{
 	},
 	SwitchPanelsTable: func() map[string]string {
 		return map[string]string{
-			baseTable:                   SwitchPanelsTable,
-			SwitchPanels_ID:             SwitchPanels_ID,
-			SwitchPanels_NAME:           SwitchPanels_NAME,
-			SwitchPanels_SPACE_ID:       SwitchPanels_SPACE_ID,
-			SwitchPanels_SPACE_GROUP_ID: SwitchPanels_SPACE_GROUP_ID,
-			SwitchPanels_ATTRIBUTES:     SwitchPanels_ATTRIBUTES,
+			baseTable:                       SwitchPanelsTable,
+			SwitchPanels_ID:                 SwitchPanels_ID,
+			SwitchPanels_NAME:               SwitchPanels_NAME,
+			SwitchPanels_SPACE_ID:           SwitchPanels_SPACE_ID,
+			SwitchPanels_SPACE_GROUP_ID:     SwitchPanels_SPACE_GROUP_ID,
+			SwitchPanels_ATTRIBUTES:         SwitchPanels_ATTRIBUTES,
+			SwitchPanels_ATTRIBUTES_VERSION: SwitchPanels_ATTRIBUTES_VERSION,
 		}
 	},
 	SwitchPanelPositionsTable: func() map[string]string {
@@ -228,13 +240,14 @@ var funcMap = template.FuncMap{
 	},
 	SwitchesTable: func() map[string]string {
 		return map[string]string{
-			baseTable:                SwitchesTable,
-			Switches_ID:              Switches_ID,
-			Switches_NAME:            Switches_NAME,
-			Switches_SWITCH_PANEL_ID: Switches_SWITCH_PANEL_ID,
-			Switches_SPACE_GROUP_ID:  Switches_SPACE_GROUP_ID,
-			Switches_DISPLAY_ORDER:   Switches_DISPLAY_ORDER,
-			Switches_ATTRIBUTES:      Switches_ATTRIBUTES,
+			baseTable:                   SwitchesTable,
+			Switches_ID:                 Switches_ID,
+			Switches_NAME:               Switches_NAME,
+			Switches_SWITCH_PANEL_ID:    Switches_SWITCH_PANEL_ID,
+			Switches_SPACE_GROUP_ID:     Switches_SPACE_GROUP_ID,
+			Switches_DISPLAY_ORDER:      Switches_DISPLAY_ORDER,
+			Switches_ATTRIBUTES:         Switches_ATTRIBUTES,
+			Switches_ATTRIBUTES_VERSION: Switches_ATTRIBUTES_VERSION,
 		}
 	},
 	SwitchLinksTable: func() map[string]string {
@@ -244,6 +257,7 @@ var funcMap = template.FuncMap{
 			SwitchLinks_DOWNSTREAM_SWITCH_ID: SwitchLinks_DOWNSTREAM_SWITCH_ID,
 			SwitchLinks_SPACE_GROUP_ID:       SwitchLinks_SPACE_GROUP_ID,
 			SwitchLinks_ATTRIBUTES:           SwitchLinks_ATTRIBUTES,
+			SwitchLinks_ATTRIBUTES_VERSION:   SwitchLinks_ATTRIBUTES_VERSION,
 		}
 	},
 	SpaceBackgroundImagesTable: func() map[string]string {
@@ -256,11 +270,12 @@ var funcMap = template.FuncMap{
 	},
 	DevicesTable: func() map[string]string {
 		return map[string]string{
-			baseTable:          DevicesTable,
-			Devices_ID:         Devices_ID,
-			Devices_NAME:       Devices_NAME,
-			Devices_SPACE_ID:   Devices_SPACE_ID,
-			Devices_ATTRIBUTES: Devices_ATTRIBUTES,
+			baseTable:                  DevicesTable,
+			Devices_ID:                 Devices_ID,
+			Devices_NAME:               Devices_NAME,
+			Devices_SPACE_ID:           Devices_SPACE_ID,
+			Devices_ATTRIBUTES:         Devices_ATTRIBUTES,
+			Devices_ATTRIBUTES_VERSION: Devices_ATTRIBUTES_VERSION,
 		}
 	},
 	DevicePositionsTable: func() map[string]string {
@@ -274,10 +289,11 @@ var funcMap = template.FuncMap{
 	},
 	DeviceSwitchesTable: func() map[string]string {
 		return map[string]string{
-			baseTable:                 DeviceSwitchesTable,
-			DeviceSwitches_DEVICE_ID:  DeviceSwitches_DEVICE_ID,
-			DeviceSwitches_SWITCH_ID:  DeviceSwitches_SWITCH_ID,
-			DeviceSwitches_ATTRIBUTES: DeviceSwitches_ATTRIBUTES,
+			baseTable:                         DeviceSwitchesTable,
+			DeviceSwitches_DEVICE_ID:          DeviceSwitches_DEVICE_ID,
+			DeviceSwitches_SWITCH_ID:          DeviceSwitches_SWITCH_ID,
+			DeviceSwitches_ATTRIBUTES:         DeviceSwitches_ATTRIBUTES,
+			DeviceSwitches_ATTRIBUTES_VERSION: DeviceSwitches_ATTRIBUTES_VERSION,
 		}
 	},
 	SpaceGroupACLsTable: func() map[string]string {

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS {{switch_panels.table}} (
     {{switch_panels.space_id}} UUID NOT NULL,
     {{switch_panels.space_group_id}} UUID NOT NULL,
     {{switch_panels.attributes}} JSON NOT NULL DEFAULT '{}',
+    {{switch_panels.attributes_version}} INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_switch_panels_space FOREIGN KEY ({{switch_panels.space_id}}, {{switch_panels.space_group_id}}) REFERENCES {{spaces.table}}({{spaces.id}}, {{spaces.space_group_id}}) ON DELETE CASCADE,
     CONSTRAINT uq_switch_panels_id_space_group_id UNIQUE ({{switch_panels.id}}, {{switch_panels.space_group_id}}),
     CONSTRAINT chk_switch_panels_attributes CHECK (
@@ -54,6 +55,7 @@ CREATE TABLE IF NOT EXISTS {{switches.table}} (
     {{switches.space_group_id}} UUID NOT NULL,
     {{switches.display_order}} INT NOT NULL,
     {{switches.attributes}} JSON NOT NULL DEFAULT '{}',
+    {{switches.attributes_version}} INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_switches_switch_panel FOREIGN KEY ({{switches.switch_panel_id}}, {{switches.space_group_id}}) REFERENCES {{switch_panels.table}}({{switch_panels.id}}, {{switch_panels.space_group_id}}) ON DELETE CASCADE,
     CONSTRAINT uq_switches_switch_panel_display_order UNIQUE ({{switches.switch_panel_id}}, {{switches.display_order}}) DEFERRABLE INITIALLY IMMEDIATE,
     CONSTRAINT uq_switches_id_switch_panel_id UNIQUE ({{switches.id}}, {{switches.switch_panel_id}}),
@@ -71,6 +73,7 @@ CREATE TABLE IF NOT EXISTS {{switch_links.table}} (
     {{switch_links.downstream_switch_id}} UUID NOT NULL,
     {{switch_links.space_group_id}} UUID NOT NULL,
     {{switch_links.attributes}} JSON NOT NULL DEFAULT '{}',
+    {{switch_links.attributes_version}} INT NOT NULL DEFAULT 1,
     CONSTRAINT pk_switch_links PRIMARY KEY ({{switch_links.downstream_switch_id}}, {{switch_links.upstream_switch_id}}),
     CONSTRAINT fk_switch_links_upstream_switch FOREIGN KEY ({{switch_links.upstream_switch_id}}, {{switch_links.space_group_id}}) REFERENCES {{switches.table}}({{switches.id}}, {{switches.space_group_id}}) ON DELETE CASCADE,
     CONSTRAINT fk_switch_links_downstream_switch FOREIGN KEY ({{switch_links.downstream_switch_id}}, {{switch_links.space_group_id}}) REFERENCES {{switches.table}}({{switches.id}}, {{switches.space_group_id}}) ON DELETE CASCADE,
@@ -88,6 +91,7 @@ CREATE TABLE IF NOT EXISTS {{devices.table}} (
     {{devices.name}} VARCHAR(255) NOT NULL,
     {{devices.space_id}} UUID NOT NULL,
     {{devices.attributes}} JSON NOT NULL DEFAULT '{}',
+    {{devices.attributes_version}} INT NOT NULL DEFAULT 1,
     CONSTRAINT fk_devices_space FOREIGN KEY ({{devices.space_id}}) REFERENCES {{spaces.table}}({{spaces.id}}) ON DELETE CASCADE,
     CONSTRAINT chk_devices_attributes CHECK (
         json_typeof({{devices.attributes}}) = 'object'
@@ -109,6 +113,7 @@ CREATE TABLE IF NOT EXISTS {{device_switches.table}} (
     {{device_switches.device_id}} UUID NOT NULL,
     {{device_switches.switch_id}} UUID NOT NULL,
     {{device_switches.attributes}} JSON NOT NULL DEFAULT '{}',
+    {{device_switches.attributes_version}} INT NOT NULL DEFAULT 1,
     CONSTRAINT pk_device_switches PRIMARY KEY ({{device_switches.device_id}}, {{device_switches.switch_id}}),
     CONSTRAINT fk_device_switches_device FOREIGN KEY ({{device_switches.device_id}}) REFERENCES {{devices.table}}({{devices.id}}) ON DELETE CASCADE,
     CONSTRAINT fk_device_switches_switch FOREIGN KEY ({{device_switches.switch_id}}) REFERENCES {{switches.table}}({{switches.id}}) ON DELETE CASCADE,
@@ -128,3 +133,9 @@ CREATE TABLE IF NOT EXISTS {{space_group_acls.table}} (
     CONSTRAINT pk_space_group_acls PRIMARY KEY ({{space_group_acls.user_email}}, {{space_group_acls.space_group_id}}),
     CONSTRAINT fk_space_group_acls_space_group FOREIGN KEY ({{space_group_acls.space_group_id}}) REFERENCES {{space_groups.table}}({{space_groups.id}}) ON DELETE CASCADE
 );
+
+ALTER TABLE {{switch_panels.table}} ADD COLUMN IF NOT EXISTS {{switch_panels.attributes_version}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{switches.table}} ADD COLUMN IF NOT EXISTS {{switches.attributes_version}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{switch_links.table}} ADD COLUMN IF NOT EXISTS {{switch_links.attributes_version}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{devices.table}} ADD COLUMN IF NOT EXISTS {{devices.attributes_version}} INT NOT NULL DEFAULT 1;
+ALTER TABLE {{device_switches.table}} ADD COLUMN IF NOT EXISTS {{device_switches.attributes_version}} INT NOT NULL DEFAULT 1;
