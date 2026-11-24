@@ -165,7 +165,8 @@ BEGIN
 
     UPDATE {{switches.table}}
     SET {{switches.name}} = COALESCE(p_name, {{switches.name}}),
-        {{switches.attributes}} = COALESCE(p_attributes, {{switches.attributes}})
+        {{switches.attributes}} = COALESCE(p_attributes, {{switches.attributes}}),
+        {{switches.attributes_version}} = {{switches.attributes_version}} + CASE WHEN p_attributes IS NULL THEN 0 ELSE 1 END
     WHERE {{switches.id}} = p_switch_id;
 
     RETURN QUERY

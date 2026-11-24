@@ -148,7 +148,8 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 		permitted_update AS (
 			UPDATE ` + schema.DevicesTable + `
 			SET ` + schema.Devices_NAME + ` = COALESCE($3, ` + schema.Devices_NAME + `),
-				` + schema.Devices_ATTRIBUTES + ` = COALESCE($7::json, ` + schema.Devices_ATTRIBUTES + `)
+				` + schema.Devices_ATTRIBUTES + ` = COALESCE($7::json, ` + schema.Devices_ATTRIBUTES + `),
+				` + schema.Devices_ATTRIBUTES_VERSION + ` = ` + schema.Devices_ATTRIBUTES_VERSION + ` + CASE WHEN $7::json IS NULL THEN 0 ELSE 1 END
 			WHERE ` + schema.Devices_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
 			RETURNING ` + models.DEVICE_ALL_COLUMNS + `
 		),
@@ -286,7 +287,8 @@ func (d *pgDevices) AddDeviceSwitch(ctx context.Context, userEmail string, devic
 func (d *pgDevices) SetDeviceSwitch(ctx context.Context, userEmail string, deviceId models.DeviceId, switchId models.SwitchId, attributes models.Attributes) (*models.DeviceLink, error) {
 	query := `
 		UPDATE ` + schema.DeviceSwitchesTable + `
-		SET ` + schema.DeviceSwitches_ATTRIBUTES + ` = $1
+		SET ` + schema.DeviceSwitches_ATTRIBUTES + ` = $1,
+			` + schema.DeviceSwitches_ATTRIBUTES_VERSION + ` = ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + ` + 1
 		FROM ` + schema.SwitchesTable + `
 		JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Switches + `
 		WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $2 AND ` + schema.FullDeviceSwitches_SWITCH_ID + ` = $3

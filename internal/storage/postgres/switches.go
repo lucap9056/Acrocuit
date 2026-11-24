@@ -277,7 +277,8 @@ func (s *pgSwitches) AddSwitchUpstream(ctx context.Context, userEmail string, sw
 func (s *pgSwitches) SetSwitchUpstream(ctx context.Context, userEmail string, switchId, upstreamSwitchId models.SwitchId, attributes models.Attributes) (*models.SwitchLink, error) {
 	query := `
 		UPDATE ` + schema.SwitchLinksTable + `
-		SET ` + schema.SwitchLinks_ATTRIBUTES + ` = $1
+		SET ` + schema.SwitchLinks_ATTRIBUTES + ` = $1,
+			` + schema.SwitchLinks_ATTRIBUTES_VERSION + ` = ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + ` + 1
 		WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $2 AND ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + ` = $3 AND EXISTS (
 			SELECT 1 FROM ` + schema.SpaceGroupACLsTable + `
 			WHERE ` + schema.JoinSpaceGroupACLs_SwitchLinks + ` AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $4 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `

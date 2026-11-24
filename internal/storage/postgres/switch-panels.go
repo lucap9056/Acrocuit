@@ -146,7 +146,8 @@ func (panel *pgSwitchPanels) SetSwitchPanel(ctx context.Context, userEmail strin
 		permitted_update AS (
 			UPDATE ` + schema.SwitchPanelsTable + `
 			SET ` + schema.SwitchPanels_NAME + ` = COALESCE($3, ` + schema.SwitchPanels_NAME + `),
-				` + schema.SwitchPanels_ATTRIBUTES + ` = COALESCE($4::json, ` + schema.SwitchPanels_ATTRIBUTES + `)
+				` + schema.SwitchPanels_ATTRIBUTES + ` = COALESCE($4::json, ` + schema.SwitchPanels_ATTRIBUTES + `),
+				` + schema.SwitchPanels_ATTRIBUTES_VERSION + ` = ` + schema.SwitchPanels_ATTRIBUTES_VERSION + ` + CASE WHEN $4::json IS NULL THEN 0 ELSE 1 END
 			WHERE ` + schema.SwitchPanels_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
 			RETURNING ` + models.SWITCH_PANEL_ALL_COLUMNS + `
 		)
