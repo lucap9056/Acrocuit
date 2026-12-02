@@ -4,6 +4,7 @@ type SwitchLink struct {
 	UpstreamSwitchId   SwitchId   `json:"upstream_switch_id"`
 	DownstreamSwitchId SwitchId   `json:"downstream_switch_id"`
 	Attributes         Attributes `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion  int        `json:"attributes_version"`
 }
 
 func (l *SwitchLink) Values() []any {
@@ -11,9 +12,10 @@ func (l *SwitchLink) Values() []any {
 }
 
 type DeviceLink struct {
-	DeviceId   DeviceId   `json:"device_id"`
-	SwitchId   SwitchId   `json:"switch_id"`
-	Attributes Attributes `json:"attributes" tstype:"Attributes | null"`
+	DeviceId          DeviceId   `json:"device_id"`
+	SwitchId          SwitchId   `json:"switch_id"`
+	Attributes        Attributes `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion int        `json:"attributes_version"`
 }
 
 func (l *DeviceLink) Values() []any {
@@ -21,7 +23,8 @@ func (l *DeviceLink) Values() []any {
 }
 
 type LinkInfo struct {
-	Attributes Attributes `json:"attributes" tstype:"Attributes | null"`
+	Attributes        Attributes `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion int        `json:"attributes_version"`
 }
 
 type LinkedSwitch struct {

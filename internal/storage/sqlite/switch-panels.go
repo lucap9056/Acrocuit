@@ -114,7 +114,7 @@ func (panel *sqliteSwitchPanels) AddSwitchPanel(ctx context.Context, _ string, s
 	return group, nil
 }
 
-func (panel *sqliteSwitchPanels) SetSwitchPanel(ctx context.Context, _ string, switchPanelId models.SwitchPanelId, name *string, attributes models.Attributes) (*models.SwitchPanel, error) {
+func (panel *sqliteSwitchPanels) SetSwitchPanel(ctx context.Context, _ string, switchPanelId models.SwitchPanelId, name *string, attributes models.Attributes, _ int) (*models.SwitchPanel, error) {
 	tx, err := panel.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err

@@ -13,6 +13,7 @@ type SwitchPanel struct {
 	Id                   SwitchPanelId `json:"id"`
 	Name                 string        `json:"name"`
 	Attributes           Attributes    `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion    int           `json:"attributes_version"`
 	SpaceId              SpaceId       `json:"-"`
 	SpaceGroupId         SpaceGroupId  `json:"-"`
 	PositionX            *int          `json:"-"`

@@ -37,7 +37,8 @@ func switchesHandlers(r *gin.RouterGroup, base controller) {
 }
 
 type setAttributesRequest struct {
-	Attributes models.Attributes `json:"attributes" binding:"required"`
+	Attributes        models.Attributes `json:"attributes" binding:"required"`
+	AttributesVersion int               `json:"attributes_version"`
 }
 
 func (ctr *switchesController) GetSwitchDownstream(c *gin.Context) {
@@ -74,8 +75,9 @@ func (ctr *switchesController) GetSwitch(c *gin.Context) {
 }
 
 type setSwitchRequest struct {
-	Name       *string           `json:"name" binding:"omitempty,min=1,max=255"`
-	Attributes models.Attributes `json:"attributes"`
+	Name              *string           `json:"name" binding:"omitempty,min=1,max=255"`
+	Attributes        models.Attributes `json:"attributes"`
+	AttributesVersion int               `json:"attributes_version"`
 }
 
 func (ctr *switchesController) SetSwitch(c *gin.Context) {
@@ -90,7 +92,7 @@ func (ctr *switchesController) SetSwitch(c *gin.Context) {
 		return
 	}
 
-	sw, err := ctr.Switches.SetSwitch(c.Request.Context(), userEmail, switchId, req.Name, req.Attributes)
+	sw, err := ctr.Switches.SetSwitch(c.Request.Context(), userEmail, switchId, req.Name, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
@@ -195,7 +197,7 @@ func (ctr *switchesController) SetSwitchUpstream(c *gin.Context) {
 		return
 	}
 
-	link, err := ctr.Switches.SetSwitchUpstream(c.Request.Context(), userEmail, switchId, upstreamSwitchId, req.Attributes)
+	link, err := ctr.Switches.SetSwitchUpstream(c.Request.Context(), userEmail, switchId, upstreamSwitchId, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return

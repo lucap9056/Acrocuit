@@ -184,7 +184,7 @@ func (s *sqliteSwitches) MoveSwitch(ctx context.Context, _ string, switchId mode
 	return switches, nil
 }
 
-func (s *sqliteSwitches) SetSwitch(ctx context.Context, _ string, switchId models.SwitchId, name *string, attributes models.Attributes) (*models.Switch, error) {
+func (s *sqliteSwitches) SetSwitch(ctx context.Context, _ string, switchId models.SwitchId, name *string, attributes models.Attributes, _ int) (*models.Switch, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -411,7 +411,7 @@ func (s *sqliteSwitches) AddSwitchUpstream(ctx context.Context, _ string, switch
 	return &models.SwitchLink{UpstreamSwitchId: upstreamSwitchId, DownstreamSwitchId: switchId, Attributes: attributes}, nil
 }
 
-func (s *sqliteSwitches) SetSwitchUpstream(ctx context.Context, _ string, switchId, upstreamSwitchId models.SwitchId, attributes models.Attributes) (*models.SwitchLink, error) {
+func (s *sqliteSwitches) SetSwitchUpstream(ctx context.Context, _ string, switchId, upstreamSwitchId models.SwitchId, attributes models.Attributes, _ int) (*models.SwitchLink, error) {
 	query := `
 		UPDATE ` + schema.SwitchLinksTable + `
 		SET ` + schema.SwitchLinks_ATTRIBUTES + ` = $1

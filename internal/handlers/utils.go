@@ -45,8 +45,10 @@ func handleStorageErr(c *gin.Context, err error) {
 		response.Error(c, http.StatusNotFound, "not found")
 	case errors.Is(err, repository.ErrConflict):
 		response.Error(c, http.StatusConflict, "conflict")
+	case errors.Is(err, repository.ErrStaleVersion):
+		response.Error(c, http.StatusConflict, err.Error())
 	case errors.Is(err, repository.ErrSelfReference), errors.Is(err, repository.ErrCycleDetected), errors.Is(err, models.ErrInvalidColumn),
-		errors.Is(err, repository.ErrInvalidRole), errors.Is(err, repository.ErrInvalidMember):
+		errors.Is(err, repository.ErrInvalidRole), errors.Is(err, repository.ErrInvalidMember), errors.Is(err, repository.ErrNoVersion):
 		response.Error(c, http.StatusBadRequest, err.Error())
 	case errors.Is(err, repository.ErrAnonymous):
 		response.Error(c, http.StatusUnauthorized, "Missing or invalid identity.")

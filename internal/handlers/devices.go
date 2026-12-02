@@ -53,9 +53,10 @@ func (ctr *devicesController) GetDevice(c *gin.Context) {
 }
 
 type setDeviceRequest struct {
-	Name       *string           `json:"name" binding:"omitempty,min=1,max=255"`
-	Position   *models.Position  `json:"position"`
-	Attributes models.Attributes `json:"attributes"`
+	Name              *string           `json:"name" binding:"omitempty,min=1,max=255"`
+	Position          *models.Position  `json:"position"`
+	Attributes        models.Attributes `json:"attributes"`
+	AttributesVersion int               `json:"attributes_version"`
 }
 
 func (ctr *devicesController) SetDevice(c *gin.Context) {
@@ -70,7 +71,7 @@ func (ctr *devicesController) SetDevice(c *gin.Context) {
 		return
 	}
 
-	device, err := ctr.Devices.SetDevice(c.Request.Context(), userEmail, deviceId, req.Name, req.Position, req.Attributes)
+	device, err := ctr.Devices.SetDevice(c.Request.Context(), userEmail, deviceId, req.Name, req.Position, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
@@ -175,7 +176,7 @@ func (ctr *devicesController) SetDeviceSwitch(c *gin.Context) {
 		return
 	}
 
-	link, err := ctr.Devices.SetDeviceSwitch(c.Request.Context(), userEmail, deviceId, switchId, req.Attributes)
+	link, err := ctr.Devices.SetDeviceSwitch(c.Request.Context(), userEmail, deviceId, switchId, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return

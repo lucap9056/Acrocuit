@@ -135,7 +135,8 @@ CREATE OR REPLACE FUNCTION {{fn_move_switch.func}}(
     {{fn_move_switch.o_space_group_id}} UUID,
     {{fn_move_switch.o_display_order}} INT,
     {{fn_move_switch.o_attributes}} JSON,
-    {{fn_move_switch.o_switches_revision}} INT
+    {{fn_move_switch.o_switches_revision}} INT,
+    {{fn_move_switch.o_attributes_version}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_switch_panel_id UUID;
@@ -182,7 +183,7 @@ BEGIN
     END IF;
 
     RETURN QUERY
-    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}
+    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}, b.{{switches.attributes_version}}
     FROM {{switches.table}} b
     JOIN {{switch_panels.table}} bg ON bg.{{switch_panels.id}} = b.{{switches.switch_panel_id}}
     WHERE b.{{switches.switch_panel_id}} = v_switch_panel_id
@@ -202,7 +203,8 @@ CREATE OR REPLACE FUNCTION {{fn_del_switch.func}}(
     {{fn_del_switch.o_space_group_id}} UUID,
     {{fn_del_switch.o_display_order}} INT,
     {{fn_del_switch.o_attributes}} JSON,
-    {{fn_del_switch.o_switches_revision}} INT
+    {{fn_del_switch.o_switches_revision}} INT,
+    {{fn_del_switch.o_attributes_version}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_switch_panel_id UUID;
@@ -232,7 +234,7 @@ BEGIN
     WHERE {{switches.switch_panel_id}} = v_switch_panel_id AND {{switches.display_order}} > v_display_order;
 
     RETURN QUERY
-    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}
+    SELECT b.{{switches.id}}, b.{{switches.name}}, b.{{switches.switch_panel_id}}, b.{{switches.space_group_id}}, b.{{switches.display_order}}, b.{{switches.attributes}}, bg.{{switch_panels.switches_revision}}, b.{{switches.attributes_version}}
     FROM {{switches.table}} b
     JOIN {{switch_panels.table}} bg ON bg.{{switch_panels.id}} = b.{{switches.switch_panel_id}}
     WHERE b.{{switches.switch_panel_id}} = v_switch_panel_id
@@ -250,7 +252,8 @@ CREATE OR REPLACE FUNCTION {{fn_add_switch_upstream.func}}(
 ) RETURNS TABLE (
     {{fn_add_switch_upstream.o_upstream_switch_id}} UUID,
     {{fn_add_switch_upstream.o_downstream_switch_id}} UUID,
-    {{fn_add_switch_upstream.o_attributes}} JSON
+    {{fn_add_switch_upstream.o_attributes}} JSON,
+    {{fn_add_switch_upstream.o_attributes_version}} INT
 ) LANGUAGE plpgsql AS $$
 DECLARE
     v_space_group_id UUID;
@@ -300,7 +303,7 @@ BEGIN
     WITH inserted AS (
         INSERT INTO {{switch_links.table}} ({{switch_links.upstream_switch_id}}, {{switch_links.downstream_switch_id}}, {{switch_links.space_group_id}}, {{switch_links.attributes}})
         VALUES (p_upstream_switch_id, p_switch_id, v_space_group_id, p_attributes)
-        RETURNING {{switch_links.upstream_switch_id}}, {{switch_links.downstream_switch_id}}, {{switch_links.attributes}}
+        RETURNING {{switch_links.upstream_switch_id}}, {{switch_links.downstream_switch_id}}, {{switch_links.attributes}}, {{switch_links.attributes_version}}
     )
     SELECT * FROM inserted;
 END;

@@ -113,7 +113,7 @@ func (d *sqliteDevices) AddDevice(ctx context.Context, _ string, spaceId models.
 	return device, nil
 }
 
-func (d *sqliteDevices) SetDevice(ctx context.Context, _ string, deviceId models.DeviceId, name *string, position *models.Position, attributes models.Attributes) (*models.Device, error) {
+func (d *sqliteDevices) SetDevice(ctx context.Context, _ string, deviceId models.DeviceId, name *string, position *models.Position, attributes models.Attributes, _ int) (*models.Device, error) {
 	tx, err := d.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -171,7 +171,7 @@ func (d *sqliteDevices) SetDevice(ctx context.Context, _ string, deviceId models
 }
 
 func (d *sqliteDevices) SetDevicePosition(ctx context.Context, userEmail string, deviceId models.DeviceId, position models.Position) (*models.Device, error) {
-	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil)
+	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil, 0)
 }
 
 func (d *sqliteDevices) DelDevice(ctx context.Context, _ string, deviceId models.DeviceId) ([]models.Device, error) {
@@ -310,7 +310,7 @@ func (d *sqliteDevices) AddDeviceSwitch(ctx context.Context, _ string, deviceId 
 	return &models.DeviceLink{DeviceId: deviceId, SwitchId: switchId, Attributes: attributes}, nil
 }
 
-func (d *sqliteDevices) SetDeviceSwitch(ctx context.Context, _ string, deviceId models.DeviceId, switchId models.SwitchId, attributes models.Attributes) (*models.DeviceLink, error) {
+func (d *sqliteDevices) SetDeviceSwitch(ctx context.Context, _ string, deviceId models.DeviceId, switchId models.SwitchId, attributes models.Attributes, _ int) (*models.DeviceLink, error) {
 	query := `
 		UPDATE ` + schema.DeviceSwitchesTable + `
 		SET ` + schema.DeviceSwitches_ATTRIBUTES + ` = $1

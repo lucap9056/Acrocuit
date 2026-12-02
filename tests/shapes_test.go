@@ -128,54 +128,60 @@ func chainSwitchPanelShape() shape {
 
 func switchPanelShapeWith(attributesShape shape) shape {
 	return object(map[string]shape{
-		"id":         text,
-		"name":       text,
-		"attributes": attributesShape,
-		"space":      nullable(refShape("switch_panels_revision")),
-		"position":   nullable(positionShape()),
+		"id":                 text,
+		"name":               text,
+		"attributes":         attributesShape,
+		"attributes_version": integer,
+		"space":              nullable(refShape("switch_panels_revision")),
+		"position":           nullable(positionShape()),
 	})
 }
 
 func switchShape() shape {
 	return object(map[string]shape{
-		"id":            text,
-		"name":          text,
-		"display_order": integer,
-		"attributes":    attributes,
-		"switch_panel":  nullable(refShape("switches_revision")),
+		"id":                 text,
+		"name":               text,
+		"display_order":      integer,
+		"attributes":         attributes,
+		"attributes_version": integer,
+		"switch_panel":       nullable(refShape("switches_revision")),
 	})
 }
 
 func chainSwitchShape() shape {
 	return object(map[string]shape{
-		"id":            text,
-		"name":          text,
-		"display_order": integer,
-		"attributes":    attributes,
-		"switch_panel":  nullable(chainSwitchPanelShape()),
+		"id":                 text,
+		"name":               text,
+		"display_order":      integer,
+		"attributes":         attributes,
+		"attributes_version": integer,
+		"switch_panel":       nullable(chainSwitchPanelShape()),
 	})
 }
 
 func linkedSwitchShape() shape {
 	return object(map[string]shape{
-		"id":            text,
-		"name":          text,
-		"display_order": integer,
-		"attributes":    attributes,
-		"switch_panel":  nullable(refShape("switches_revision")),
+		"id":                 text,
+		"name":               text,
+		"display_order":      integer,
+		"attributes":         attributes,
+		"attributes_version": integer,
+		"switch_panel":       nullable(refShape("switches_revision")),
 		"link": object(map[string]shape{
-			"attributes": attributes,
+			"attributes":         attributes,
+			"attributes_version": integer,
 		}),
 	})
 }
 
 func deviceShape() shape {
 	return object(map[string]shape{
-		"id":         text,
-		"name":       text,
-		"attributes": attributes,
-		"space":      nullable(refShape("devices_revision")),
-		"position":   nullable(positionShape()),
+		"id":                 text,
+		"name":               text,
+		"attributes":         attributes,
+		"attributes_version": integer,
+		"space":              nullable(refShape("devices_revision")),
+		"position":           nullable(positionShape()),
 	})
 }
 
@@ -184,14 +190,16 @@ func switchLinkShape() shape {
 		"upstream_switch_id":   text,
 		"downstream_switch_id": text,
 		"attributes":           attributes,
+		"attributes_version":   integer,
 	})
 }
 
 func deviceLinkShape() shape {
 	return object(map[string]shape{
-		"device_id":  text,
-		"switch_id":  text,
-		"attributes": attributes,
+		"device_id":          text,
+		"switch_id":          text,
+		"attributes":         attributes,
+		"attributes_version": integer,
 	})
 }
 

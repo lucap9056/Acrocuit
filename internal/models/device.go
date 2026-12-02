@@ -10,15 +10,16 @@ import (
 var deviceWithPositionFields = []uint8{0, 1, 2, 3, 4, 5, 6}
 
 type Device struct {
-	Id              DeviceId     `json:"id"`
-	Name            string       `json:"name"`
-	Attributes      Attributes   `json:"attributes" tstype:"Attributes | null"`
-	SpaceId         SpaceId      `json:"-"`
-	SpaceGroupId    SpaceGroupId `json:"-"`
-	PositionX       *int         `json:"-"`
-	PositionY       *int         `json:"-"`
-	PositionZ       *int         `json:"-"`
-	DevicesRevision int          `json:"-"`
+	Id                DeviceId     `json:"id"`
+	Name              string       `json:"name"`
+	Attributes        Attributes   `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion int          `json:"attributes_version"`
+	SpaceId           SpaceId      `json:"-"`
+	SpaceGroupId      SpaceGroupId `json:"-"`
+	PositionX         *int         `json:"-"`
+	PositionY         *int         `json:"-"`
+	PositionZ         *int         `json:"-"`
+	DevicesRevision   int          `json:"-"`
 
 	Space    *DeviceSpaceRef `json:"space"`
 	Position *Position       `json:"position"`

@@ -47,8 +47,9 @@ func (ctr *switchPanelsController) GetSwitchPanel(c *gin.Context) {
 }
 
 type setSwitchPanelRequest struct {
-	Name       *string           `json:"name" binding:"omitempty,min=1,max=255"`
-	Attributes models.Attributes `json:"attributes"`
+	Name              *string           `json:"name" binding:"omitempty,min=1,max=255"`
+	Attributes        models.Attributes `json:"attributes"`
+	AttributesVersion int               `json:"attributes_version"`
 }
 
 func (ctr *switchPanelsController) SetSwitchPanel(c *gin.Context) {
@@ -63,7 +64,7 @@ func (ctr *switchPanelsController) SetSwitchPanel(c *gin.Context) {
 		return
 	}
 
-	switchPanel, err := ctr.SwitchPanels.SetSwitchPanel(c.Request.Context(), userEmail, switchPanelId, req.Name, req.Attributes)
+	switchPanel, err := ctr.SwitchPanels.SetSwitchPanel(c.Request.Context(), userEmail, switchPanelId, req.Name, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return

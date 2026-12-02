@@ -10,13 +10,14 @@ import (
 var switchAllFields = []uint8{0, 1, 2, 3, 4, 5}
 
 type Switch struct {
-	Id               SwitchId      `json:"id"`
-	Name             string        `json:"name"`
-	DisplayOrder     int           `json:"display_order"`
-	Attributes       Attributes    `json:"attributes" tstype:"Attributes | null"`
-	SwitchPanelId    SwitchPanelId `json:"-"`
-	SpaceGroupId     SpaceGroupId  `json:"-"`
-	SwitchesRevision int           `json:"-"`
+	Id                SwitchId      `json:"id"`
+	Name              string        `json:"name"`
+	DisplayOrder      int           `json:"display_order"`
+	Attributes        Attributes    `json:"attributes" tstype:"Attributes | null"`
+	AttributesVersion int           `json:"attributes_version"`
+	SwitchPanelId     SwitchPanelId `json:"-"`
+	SpaceGroupId      SpaceGroupId  `json:"-"`
+	SwitchesRevision  int           `json:"-"`
 
 	SwitchPanel *SwitchPanelRef `json:"switch_panel"`
 }

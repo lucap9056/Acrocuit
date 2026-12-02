@@ -21,7 +21,7 @@ func (d *pgDevices) GetDevices(ctx context.Context, userEmail string, spaceId mo
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `, ` + schema.FullDevices_ATTRIBUTES_VERSION + `
 		FROM ` + schema.DevicesTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces
 	if includePosition {
@@ -43,7 +43,7 @@ func (d *pgDevices) GetDevices(ctx context.Context, userEmail string, spaceId mo
 	devices := make([]models.Device, 0)
 	for rows.Next() {
 		var device models.Device
-		if err := rows.Scan(append(device.Values(fields), &device.DevicesRevision)...); err != nil {
+		if err := rows.Scan(append(device.Values(fields), &device.DevicesRevision, &device.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		device.Build()
@@ -59,7 +59,7 @@ func (d *pgDevices) GetDevice(ctx context.Context, userEmail string, deviceId mo
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `
+	query := `SELECT ` + keys + `, ` + schema.FullSpaces_DEVICES_REVISION + `, ` + schema.FullDevices_ATTRIBUTES_VERSION + `
 		FROM ` + schema.DevicesTable + `
 		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces
 	if includePosition {
@@ -73,7 +73,7 @@ func (d *pgDevices) GetDevice(ctx context.Context, userEmail string, deviceId mo
 		  )`
 
 	var device models.Device
-	err = d.pool.QueryRow(ctx, query, deviceId, userEmail, models.PublicAccessEmail).Scan(append(device.Values(fields), &device.DevicesRevision)...)
+	err = d.pool.QueryRow(ctx, query, deviceId, userEmail, models.PublicAccessEmail).Scan(append(device.Values(fields), &device.DevicesRevision, &device.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -103,7 +103,7 @@ func (d *pgDevices) AddDevice(ctx context.Context, userEmail string, spaceId mod
 		INSERT INTO ` + schema.DevicesTable + ` (` + schema.Devices_NAME + `, ` + schema.Devices_SPACE_ID + `, ` + schema.Devices_ATTRIBUTES + `)
 		SELECT $3, $1, $7::json
 		WHERE EXISTS (SELECT 1 FROM check_space)
-		RETURNING ` + schema.Devices_ID + `
+		RETURNING ` + schema.Devices_ID + `, ` + schema.Devices_ATTRIBUTES_VERSION + `
 	),
 	inserted_position AS (
 		INSERT INTO ` + schema.DevicePositionsTable + ` (` + schema.DevicePositions_DEVICE_ID + `, ` + schema.DevicePositions_POSITION_X + `, ` + schema.DevicePositions_POSITION_Y + `, ` + schema.DevicePositions_POSITION_Z + `)
@@ -118,12 +118,12 @@ func (d *pgDevices) AddDevice(ctx context.Context, userEmail string, spaceId mod
 		WHERE ` + schema.Spaces_ID + ` = $1 AND EXISTS (SELECT 1 FROM inserted_device)
 		RETURNING ` + schema.Spaces_DEVICES_REVISION + `
 	)
-	SELECT ` + schema.Devices_ID + `, ` + schema.Spaces_DEVICES_REVISION + ` FROM inserted_device, bumped;
+	SELECT ` + schema.Devices_ID + `, ` + schema.Spaces_DEVICES_REVISION + `, ` + schema.Devices_ATTRIBUTES_VERSION + ` FROM inserted_device, bumped;
 	`
 
 	device := &models.Device{Name: name, SpaceId: spaceId, Position: position, Attributes: attributes}
 
-	err := d.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&device.Id, &device.DevicesRevision)
+	err := d.pool.QueryRow(ctx, query, spaceId, userEmail, name, posX, posY, posZ, attributes).Scan(&device.Id, &device.DevicesRevision, &device.AttributesVersion)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, repository.ErrNotFound
@@ -136,7 +136,11 @@ func (d *pgDevices) AddDevice(ctx context.Context, userEmail string, spaceId mod
 	return device, nil
 }
 
-func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId models.DeviceId, name *string, position *models.Position, attributes models.Attributes) (*models.Device, error) {
+func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId models.DeviceId, name *string, position *models.Position, attributes models.Attributes, attributesVersion int) (*models.Device, error) {
+	if attributes != nil && attributesVersion == 0 {
+		return nil, repository.ErrNoVersion
+	}
+
 	var posX, posY, posZ *int
 	if position != nil {
 		posX, posY, posZ = &position.X, &position.Y, &position.Z
@@ -151,20 +155,21 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 			WHERE ` + schema.FullDevices_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
 			FOR UPDATE OF ` + schema.SpacesTable + `
 		),
-		bumped AS (
-			UPDATE ` + schema.SpacesTable + `
-			SET ` + schema.Spaces_DEVICES_REVISION + ` = ` + schema.Spaces_DEVICES_REVISION + ` + CASE WHEN $3::varchar IS NULL AND $4::integer IS NULL THEN 0 ELSE 1 END
-			FROM permitted
-			WHERE ` + schema.FullSpaces_ID + ` = permitted.` + schema.Devices_SPACE_ID + `
-			RETURNING ` + schema.FullSpaces_DEVICES_REVISION + `
-		),
 		permitted_update AS (
 			UPDATE ` + schema.DevicesTable + `
 			SET ` + schema.Devices_NAME + ` = COALESCE($3, ` + schema.Devices_NAME + `),
 				` + schema.Devices_ATTRIBUTES + ` = COALESCE($7::json, ` + schema.Devices_ATTRIBUTES + `),
 				` + schema.Devices_ATTRIBUTES_VERSION + ` = ` + schema.Devices_ATTRIBUTES_VERSION + ` + CASE WHEN $7::json IS NULL THEN 0 ELSE 1 END
 			WHERE ` + schema.Devices_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
-			RETURNING ` + models.DEVICE_ALL_COLUMNS + `
+				AND ($7::json IS NULL OR ` + schema.Devices_ATTRIBUTES_VERSION + ` = $8)
+			RETURNING ` + models.DEVICE_ALL_COLUMNS + `, ` + schema.FullDevices_ATTRIBUTES_VERSION + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SpacesTable + `
+			SET ` + schema.Spaces_DEVICES_REVISION + ` = ` + schema.Spaces_DEVICES_REVISION + ` + CASE WHEN $3::varchar IS NULL AND $4::integer IS NULL THEN 0 ELSE 1 END
+			FROM permitted_update
+			WHERE ` + schema.FullSpaces_ID + ` = permitted_update.` + schema.Devices_SPACE_ID + `
+			RETURNING ` + schema.FullSpaces_DEVICES_REVISION + `
 		),
 		current_position AS (
 			SELECT p.` + schema.DevicePositions_POSITION_X + `, p.` + schema.DevicePositions_POSITION_Y + `, p.` + schema.DevicePositions_POSITION_Z + `
@@ -181,6 +186,7 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 			RETURNING ` + schema.DevicePositions_POSITION_X + `, ` + schema.DevicePositions_POSITION_Y + `, ` + schema.DevicePositions_POSITION_Z + `
 		)
 		SELECT
+			true,
 			permitted_update.` + schema.Devices_ID + `,
 			permitted_update.` + schema.Devices_NAME + `,
 			permitted_update.` + schema.Devices_SPACE_ID + `,
@@ -188,21 +194,37 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_X + `, current_position.` + schema.DevicePositions_POSITION_X + `),
 			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_Y + `, current_position.` + schema.DevicePositions_POSITION_Y + `),
 			COALESCE(upserted_position.` + schema.DevicePositions_POSITION_Z + `, current_position.` + schema.DevicePositions_POSITION_Z + `),
-			bumped.` + schema.Spaces_DEVICES_REVISION + `
+			bumped.` + schema.Spaces_DEVICES_REVISION + `,
+			permitted_update.` + schema.Devices_ATTRIBUTES_VERSION + `
 		FROM permitted_update
 		CROSS JOIN bumped
 		LEFT JOIN current_position ON true
 		LEFT JOIN upserted_position ON true
+		UNION ALL
+		SELECT
+			false,
+			` + models.DEVICE_WITH_POSITION_COLUMNS + `,
+			` + schema.FullSpaces_DEVICES_REVISION + `,
+			` + schema.FullDevices_ATTRIBUTES_VERSION + `
+		FROM ` + schema.DevicesTable + `
+		JOIN ` + schema.SpacesTable + ` ON ` + schema.JoinDevices_Spaces + `
+		LEFT JOIN ` + schema.DevicePositionsTable + ` ON ` + schema.FullDevicePositions_DEVICE_ID + ` = ` + schema.FullDevices_ID + `
+		WHERE ` + schema.FullDevices_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted) AND NOT EXISTS (SELECT 1 FROM permitted_update)
 	`
 
+	var applied bool
 	device := &models.Device{Id: deviceId}
+	values := append([]any{&applied}, device.ValuesWithPosition()...)
 
-	err := d.pool.QueryRow(ctx, query, deviceId, userEmail, name, posX, posY, posZ, attributes).Scan(append(device.ValuesWithPosition(), &device.DevicesRevision)...)
+	err := d.pool.QueryRow(ctx, query, deviceId, userEmail, name, posX, posY, posZ, attributes, attributesVersion).Scan(append(values, &device.DevicesRevision, &device.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !applied {
+		return nil, repository.ErrStaleVersion
 	}
 
 	device.Build()
@@ -211,7 +233,7 @@ func (d *pgDevices) SetDevice(ctx context.Context, userEmail string, deviceId mo
 }
 
 func (d *pgDevices) SetDevicePosition(ctx context.Context, userEmail string, deviceId models.DeviceId, position models.Position) (*models.Device, error) {
-	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil)
+	return d.SetDevice(ctx, userEmail, deviceId, nil, &position, nil, 0)
 }
 
 func (d *pgDevices) DelDevice(ctx context.Context, userEmail string, deviceId models.DeviceId) ([]models.Device, error) {
@@ -251,7 +273,7 @@ func (d *pgDevices) DelDevice(ctx context.Context, userEmail string, deviceId mo
 		return nil, err
 	}
 
-	remaining := `SELECT ` + models.DEVICE_WITH_POSITION_COLUMNS + `
+	remaining := `SELECT ` + models.DEVICE_WITH_POSITION_COLUMNS + `, ` + schema.FullDevices_ATTRIBUTES_VERSION + `
 		FROM ` + schema.DevicesTable + `
 		LEFT JOIN ` + schema.DevicePositionsTable + ` ON ` + schema.JoinDevicePositions_Devices + `
 		WHERE ` + schema.FullDevices_SPACE_ID + ` = $1
@@ -266,7 +288,7 @@ func (d *pgDevices) DelDevice(ctx context.Context, userEmail string, deviceId mo
 	devices := make([]models.Device, 0)
 	for rows.Next() {
 		device := models.Device{DevicesRevision: revision}
-		if err := rows.Scan(device.ValuesWithPosition()...); err != nil {
+		if err := rows.Scan(append(device.ValuesWithPosition(), &device.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		device.Build()
@@ -302,7 +324,7 @@ func (d *pgDevices) GetDeviceSwitches(ctx context.Context, userEmail string, dev
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `,` + schema.FullDeviceSwitches_ATTRIBUTES + `
+	query := `SELECT ` + keys + `,` + schema.FullDeviceSwitches_ATTRIBUTES + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `, ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + `
 		FROM ` + schema.DeviceSwitchesTable + `
 		JOIN ` + schema.SwitchesTable + ` ON ` + schema.JoinDeviceSwitches_Switches + `
 		WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $1`
@@ -316,7 +338,7 @@ func (d *pgDevices) GetDeviceSwitches(ctx context.Context, userEmail string, dev
 	linkedSwitches := make([]models.LinkedSwitch, 0)
 	for rows.Next() {
 		var linked models.LinkedSwitch
-		if err := rows.Scan(linked.Values(fields)...); err != nil {
+		if err := rows.Scan(append(linked.Values(fields), &linked.AttributesVersion, &linked.Link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		linked.Build()
@@ -336,7 +358,8 @@ func (d *pgDevices) AddDeviceSwitch(ctx context.Context, userEmail string, devic
 
 	switch result {
 	case 0:
-		return &models.DeviceLink{DeviceId: deviceId, SwitchId: switchId, Attributes: attributes}, nil
+		initialVersion := 1
+		return &models.DeviceLink{DeviceId: deviceId, SwitchId: switchId, Attributes: attributes, AttributesVersion: initialVersion}, nil
 	case 3:
 		return nil, repository.ErrConflict
 	default:
@@ -344,24 +367,49 @@ func (d *pgDevices) AddDeviceSwitch(ctx context.Context, userEmail string, devic
 	}
 }
 
-func (d *pgDevices) SetDeviceSwitch(ctx context.Context, userEmail string, deviceId models.DeviceId, switchId models.SwitchId, attributes models.Attributes) (*models.DeviceLink, error) {
-	query := `
-		UPDATE ` + schema.DeviceSwitchesTable + `
-		SET ` + schema.DeviceSwitches_ATTRIBUTES + ` = $1,
-			` + schema.DeviceSwitches_ATTRIBUTES_VERSION + ` = ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + ` + 1
-		FROM ` + schema.SwitchesTable + `
-		JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Switches + `
-		WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $2 AND ` + schema.FullDeviceSwitches_SWITCH_ID + ` = $3
-			AND ` + schema.JoinDeviceSwitches_Switches + ` AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $4 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
-		RETURNING ` + models.DEVICE_LINK_COLUMNS
+func (d *pgDevices) SetDeviceSwitch(ctx context.Context, userEmail string, deviceId models.DeviceId, switchId models.SwitchId, attributes models.Attributes, attributesVersion int) (*models.DeviceLink, error) {
+	if attributesVersion == 0 {
+		return nil, repository.ErrNoVersion
+	}
 
+	query := `
+		WITH permitted AS (
+			SELECT 1
+			FROM ` + schema.DeviceSwitchesTable + `
+			JOIN ` + schema.SwitchesTable + ` ON ` + schema.JoinDeviceSwitches_Switches + `
+			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_Switches + `
+			WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $2 AND ` + schema.FullDeviceSwitches_SWITCH_ID + ` = $3
+				AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $4 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
+		),
+		updated AS (
+			UPDATE ` + schema.DeviceSwitchesTable + `
+			SET ` + schema.DeviceSwitches_ATTRIBUTES + ` = $1,
+				` + schema.DeviceSwitches_ATTRIBUTES_VERSION + ` = ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + ` + 1
+			WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $2 AND ` + schema.FullDeviceSwitches_SWITCH_ID + ` = $3
+				AND EXISTS (SELECT 1 FROM permitted) AND ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + ` = $5
+			RETURNING ` + models.DEVICE_LINK_COLUMNS + `, ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + `
+		)
+		SELECT true, updated.* FROM updated
+		UNION ALL
+		SELECT false, ` + models.DEVICE_LINK_COLUMNS + `, ` + schema.FullDeviceSwitches_ATTRIBUTES_VERSION + `
+		FROM ` + schema.DeviceSwitchesTable + `
+		WHERE ` + schema.FullDeviceSwitches_DEVICE_ID + ` = $2 AND ` + schema.FullDeviceSwitches_SWITCH_ID + ` = $3
+			AND EXISTS (SELECT 1 FROM permitted) AND NOT EXISTS (SELECT 1 FROM updated)
+	`
+
+	var applied bool
 	var link models.DeviceLink
-	err := d.pool.QueryRow(ctx, query, attributes, deviceId, switchId, userEmail).Scan(link.Values()...)
+	values := append([]any{&applied}, link.Values()...)
+
+	err := d.pool.QueryRow(ctx, query, attributes, deviceId, switchId, userEmail, attributesVersion).Scan(append(values, &link.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !applied {
+		return nil, repository.ErrStaleVersion
 	}
 
 	return &link, nil
@@ -389,7 +437,7 @@ func (d *pgDevices) DelDeviceSwitch(ctx context.Context, userEmail string, devic
 
 func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, deviceId models.DeviceId) (*models.PowerChainGraph, error) {
 	deviceRows, err := d.pool.Query(ctx, `
-		SELECT `+models.DEVICE_WITH_POSITION_COLUMNS+`
+		SELECT `+models.DEVICE_WITH_POSITION_COLUMNS+`, `+schema.FullDevices_ATTRIBUTES_VERSION+`
 		FROM `+schema.DevicesTable+`
 		JOIN `+schema.SpacesTable+` ON `+schema.JoinDevices_Spaces+`
 		LEFT JOIN `+schema.DevicePositionsTable+` ON `+schema.JoinDevicePositions_Devices+`
@@ -413,7 +461,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 	}
 	for deviceRows.Next() {
 		var device models.Device
-		if err := deviceRows.Scan(device.ValuesWithPosition()...); err != nil {
+		if err := deviceRows.Scan(append(device.ValuesWithPosition(), &device.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		device.Build()
@@ -438,7 +486,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 			FROM `+schema.SwitchLinksTable+`
 			JOIN switch_chain ON `+schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID+` = switch_chain.id
 		)
-		SELECT `+models.SWITCH_ALL_COLUMNS+`, `+models.SWITCH_PANEL_WITH_POSITION_COLUMNS+`
+		SELECT `+models.SWITCH_ALL_COLUMNS+`, `+models.SWITCH_PANEL_WITH_POSITION_COLUMNS+`, `+schema.FullSwitches_ATTRIBUTES_VERSION+`, `+schema.FullSwitchPanels_ATTRIBUTES_VERSION+`
 		FROM switch_chain
 		JOIN `+schema.SwitchesTable+` ON `+schema.FullSwitches_ID+` = switch_chain.id
 		JOIN `+schema.SwitchPanelsTable+` ON `+schema.JoinSwitches_SwitchPanels+`
@@ -453,7 +501,8 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 	switchIds := make([]models.SwitchId, 0)
 	for switchRows.Next() {
 		var sw models.ChainSwitch
-		if err := switchRows.Scan(sw.ValuesWithPanel()...); err != nil {
+		values := sw.ValuesWithPanel()
+		if err := switchRows.Scan(append(values, &sw.AttributesVersion, &sw.SwitchPanel.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -465,7 +514,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 	}
 
 	switchLinkRows, err := d.pool.Query(ctx, `
-		SELECT `+models.SWITCH_LINK_COLUMNS+`
+		SELECT `+models.SWITCH_LINK_COLUMNS+`, `+schema.FullSwitchLinks_ATTRIBUTES_VERSION+`
 		FROM `+schema.SwitchLinksTable+`
 		WHERE `+schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID+` = ANY($1::text[]::uuid[])
 		ORDER BY `+schema.FullSwitchLinks_UPSTREAM_SWITCH_ID+`, `+schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID+`
@@ -477,7 +526,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 
 	for switchLinkRows.Next() {
 		var link models.SwitchLink
-		if err := switchLinkRows.Scan(link.Values()...); err != nil {
+		if err := switchLinkRows.Scan(append(link.Values(), &link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		chain.SwitchLinks = append(chain.SwitchLinks, link)
@@ -487,7 +536,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 	}
 
 	deviceLinkRows, err := d.pool.Query(ctx, `
-		SELECT `+models.DEVICE_LINK_COLUMNS+`
+		SELECT `+models.DEVICE_LINK_COLUMNS+`, `+schema.FullDeviceSwitches_ATTRIBUTES_VERSION+`
 		FROM `+schema.DeviceSwitchesTable+`
 		WHERE `+schema.FullDeviceSwitches_DEVICE_ID+` = $1
 		ORDER BY `+schema.FullDeviceSwitches_SWITCH_ID+`
@@ -499,7 +548,7 @@ func (d *pgDevices) GetDeviceUpstream(ctx context.Context, userEmail string, dev
 
 	for deviceLinkRows.Next() {
 		var link models.DeviceLink
-		if err := deviceLinkRows.Scan(link.Values()...); err != nil {
+		if err := deviceLinkRows.Scan(append(link.Values(), &link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		chain.DeviceLinks = append(chain.DeviceLinks, link)

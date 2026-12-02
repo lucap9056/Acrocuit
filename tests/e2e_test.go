@@ -18,6 +18,7 @@ func TestE2E(t *testing.T) {
 		{"DeleteSpaceGroupCascades", testDeleteSpaceGroupCascades},
 		{"DeleteCompactsDisplayOrder", testDeleteCompactsDisplayOrder},
 		{"MoveRejectsStaleDisplayOrder", testMoveRejectsStaleDisplayOrder},
+		{"UpdateRejectsStaleAttributesVersion", testUpdateRejectsStaleAttributesVersion},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			step.run(t, c.with(t), b)

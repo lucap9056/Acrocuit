@@ -17,6 +17,7 @@ const (
 	baseOutSwitchPanelID            = "o_switch_panel_id"
 	baseOutDisplayOrder             = "o_display_order"
 	baseOutAttributes               = "o_attributes"
+	baseOutAttributesVersion        = "o_attributes_version"
 	baseOutBackgroundImageUpdatedAt = "o_background_image_updated_at"
 	baseOutSpacesRevision           = "o_spaces_revision"
 	baseOutSwitchesRevision         = "o_switches_revision"
@@ -43,30 +44,33 @@ const (
 	FnDelSpace_O_SPACES_REVISION             = baseOutSpacesRevision
 	FnDelSpace_ERR_NOT_FOUND                 = "AC003"
 
-	FnMoveSwitch                     = "fn_move_switch"
-	FnMoveSwitch_O_ID                = baseOutID
-	FnMoveSwitch_O_NAME              = baseOutName
-	FnMoveSwitch_O_SWITCH_PANEL_ID   = baseOutSwitchPanelID
-	FnMoveSwitch_O_SPACE_GROUP_ID    = baseOutSpaceGroupID
-	FnMoveSwitch_O_DISPLAY_ORDER     = baseOutDisplayOrder
-	FnMoveSwitch_O_ATTRIBUTES        = baseOutAttributes
-	FnMoveSwitch_O_SWITCHES_REVISION = baseOutSwitchesRevision
-	FnMoveSwitch_ERR_ORDER_MISMATCH  = "AC004"
+	FnMoveSwitch                      = "fn_move_switch"
+	FnMoveSwitch_O_ID                 = baseOutID
+	FnMoveSwitch_O_NAME               = baseOutName
+	FnMoveSwitch_O_SWITCH_PANEL_ID    = baseOutSwitchPanelID
+	FnMoveSwitch_O_SPACE_GROUP_ID     = baseOutSpaceGroupID
+	FnMoveSwitch_O_DISPLAY_ORDER      = baseOutDisplayOrder
+	FnMoveSwitch_O_ATTRIBUTES         = baseOutAttributes
+	FnMoveSwitch_O_SWITCHES_REVISION  = baseOutSwitchesRevision
+	FnMoveSwitch_O_ATTRIBUTES_VERSION = baseOutAttributesVersion
+	FnMoveSwitch_ERR_ORDER_MISMATCH   = "AC004"
 
-	FnDelSwitch                     = "fn_del_switch"
-	FnDelSwitch_O_ID                = baseOutID
-	FnDelSwitch_O_NAME              = baseOutName
-	FnDelSwitch_O_SWITCH_PANEL_ID   = baseOutSwitchPanelID
-	FnDelSwitch_O_SPACE_GROUP_ID    = baseOutSpaceGroupID
-	FnDelSwitch_O_DISPLAY_ORDER     = baseOutDisplayOrder
-	FnDelSwitch_O_ATTRIBUTES        = baseOutAttributes
-	FnDelSwitch_O_SWITCHES_REVISION = baseOutSwitchesRevision
-	FnDelSwitch_ERR_NOT_FOUND       = "AC003"
+	FnDelSwitch                      = "fn_del_switch"
+	FnDelSwitch_O_ID                 = baseOutID
+	FnDelSwitch_O_NAME               = baseOutName
+	FnDelSwitch_O_SWITCH_PANEL_ID    = baseOutSwitchPanelID
+	FnDelSwitch_O_SPACE_GROUP_ID     = baseOutSpaceGroupID
+	FnDelSwitch_O_DISPLAY_ORDER      = baseOutDisplayOrder
+	FnDelSwitch_O_ATTRIBUTES         = baseOutAttributes
+	FnDelSwitch_O_SWITCHES_REVISION  = baseOutSwitchesRevision
+	FnDelSwitch_O_ATTRIBUTES_VERSION = baseOutAttributesVersion
+	FnDelSwitch_ERR_NOT_FOUND        = "AC003"
 
 	FnAddSwitchUpstream                        = "fn_add_switch_upstream"
 	FnAddSwitchUpstream_O_UPSTREAM_SWITCH_ID   = "o_upstream_switch_id"
 	FnAddSwitchUpstream_O_DOWNSTREAM_SWITCH_ID = "o_downstream_switch_id"
 	FnAddSwitchUpstream_O_ATTRIBUTES           = baseOutAttributes
+	FnAddSwitchUpstream_O_ATTRIBUTES_VERSION   = baseOutAttributesVersion
 	FnAddSwitchUpstream_ERR_SELF_REFERENCE     = "AC001"
 	FnAddSwitchUpstream_ERR_CYCLE_DETECTED     = "AC002"
 
@@ -82,12 +86,12 @@ const (
 		FnDelSpace_O_DISPLAY_ORDER + "," + FnDelSpace_O_BACKGROUND_IMAGE_UPDATED_AT + "," + FnDelSpace_O_SPACES_REVISION
 
 	FnMoveSwitch_OUTPUTS = FnMoveSwitch_O_ID + "," + FnMoveSwitch_O_NAME + "," + FnMoveSwitch_O_SWITCH_PANEL_ID + "," +
-		FnMoveSwitch_O_SPACE_GROUP_ID + "," + FnMoveSwitch_O_DISPLAY_ORDER + "," + FnMoveSwitch_O_ATTRIBUTES + "," + FnMoveSwitch_O_SWITCHES_REVISION
+		FnMoveSwitch_O_SPACE_GROUP_ID + "," + FnMoveSwitch_O_DISPLAY_ORDER + "," + FnMoveSwitch_O_ATTRIBUTES + "," + FnMoveSwitch_O_SWITCHES_REVISION + "," + FnMoveSwitch_O_ATTRIBUTES_VERSION
 
 	FnDelSwitch_OUTPUTS = FnDelSwitch_O_ID + "," + FnDelSwitch_O_NAME + "," + FnDelSwitch_O_SWITCH_PANEL_ID + "," +
-		FnDelSwitch_O_SPACE_GROUP_ID + "," + FnDelSwitch_O_DISPLAY_ORDER + "," + FnDelSwitch_O_ATTRIBUTES + "," + FnDelSwitch_O_SWITCHES_REVISION
+		FnDelSwitch_O_SPACE_GROUP_ID + "," + FnDelSwitch_O_DISPLAY_ORDER + "," + FnDelSwitch_O_ATTRIBUTES + "," + FnDelSwitch_O_SWITCHES_REVISION + "," + FnDelSwitch_O_ATTRIBUTES_VERSION
 
-	FnAddSwitchUpstream_OUTPUTS = FnAddSwitchUpstream_O_UPSTREAM_SWITCH_ID + "," + FnAddSwitchUpstream_O_DOWNSTREAM_SWITCH_ID + "," + FnAddSwitchUpstream_O_ATTRIBUTES
+	FnAddSwitchUpstream_OUTPUTS = FnAddSwitchUpstream_O_UPSTREAM_SWITCH_ID + "," + FnAddSwitchUpstream_O_DOWNSTREAM_SWITCH_ID + "," + FnAddSwitchUpstream_O_ATTRIBUTES + "," + FnAddSwitchUpstream_O_ATTRIBUTES_VERSION
 )
 
 func init() {
@@ -117,28 +121,30 @@ func init() {
 	}
 	funcMap[FnMoveSwitch] = func() map[string]string {
 		return map[string]string{
-			baseFunc:                         FnMoveSwitch,
-			FnMoveSwitch_O_ID:                FnMoveSwitch_O_ID,
-			FnMoveSwitch_O_NAME:              FnMoveSwitch_O_NAME,
-			FnMoveSwitch_O_SWITCH_PANEL_ID:   FnMoveSwitch_O_SWITCH_PANEL_ID,
-			FnMoveSwitch_O_SPACE_GROUP_ID:    FnMoveSwitch_O_SPACE_GROUP_ID,
-			FnMoveSwitch_O_DISPLAY_ORDER:     FnMoveSwitch_O_DISPLAY_ORDER,
-			FnMoveSwitch_O_ATTRIBUTES:        FnMoveSwitch_O_ATTRIBUTES,
-			FnMoveSwitch_O_SWITCHES_REVISION: FnMoveSwitch_O_SWITCHES_REVISION,
-			baseErrOrderMismatch:             FnMoveSwitch_ERR_ORDER_MISMATCH,
+			baseFunc:                          FnMoveSwitch,
+			FnMoveSwitch_O_ID:                 FnMoveSwitch_O_ID,
+			FnMoveSwitch_O_NAME:               FnMoveSwitch_O_NAME,
+			FnMoveSwitch_O_SWITCH_PANEL_ID:    FnMoveSwitch_O_SWITCH_PANEL_ID,
+			FnMoveSwitch_O_SPACE_GROUP_ID:     FnMoveSwitch_O_SPACE_GROUP_ID,
+			FnMoveSwitch_O_DISPLAY_ORDER:      FnMoveSwitch_O_DISPLAY_ORDER,
+			FnMoveSwitch_O_ATTRIBUTES:         FnMoveSwitch_O_ATTRIBUTES,
+			FnMoveSwitch_O_SWITCHES_REVISION:  FnMoveSwitch_O_SWITCHES_REVISION,
+			FnMoveSwitch_O_ATTRIBUTES_VERSION: FnMoveSwitch_O_ATTRIBUTES_VERSION,
+			baseErrOrderMismatch:              FnMoveSwitch_ERR_ORDER_MISMATCH,
 		}
 	}
 	funcMap[FnDelSwitch] = func() map[string]string {
 		return map[string]string{
-			baseFunc:                        FnDelSwitch,
-			FnDelSwitch_O_ID:                FnDelSwitch_O_ID,
-			FnDelSwitch_O_NAME:              FnDelSwitch_O_NAME,
-			FnDelSwitch_O_SWITCH_PANEL_ID:   FnDelSwitch_O_SWITCH_PANEL_ID,
-			FnDelSwitch_O_SPACE_GROUP_ID:    FnDelSwitch_O_SPACE_GROUP_ID,
-			FnDelSwitch_O_DISPLAY_ORDER:     FnDelSwitch_O_DISPLAY_ORDER,
-			FnDelSwitch_O_ATTRIBUTES:        FnDelSwitch_O_ATTRIBUTES,
-			FnDelSwitch_O_SWITCHES_REVISION: FnDelSwitch_O_SWITCHES_REVISION,
-			baseErrNotFound:                 FnDelSwitch_ERR_NOT_FOUND,
+			baseFunc:                         FnDelSwitch,
+			FnDelSwitch_O_ID:                 FnDelSwitch_O_ID,
+			FnDelSwitch_O_NAME:               FnDelSwitch_O_NAME,
+			FnDelSwitch_O_SWITCH_PANEL_ID:    FnDelSwitch_O_SWITCH_PANEL_ID,
+			FnDelSwitch_O_SPACE_GROUP_ID:     FnDelSwitch_O_SPACE_GROUP_ID,
+			FnDelSwitch_O_DISPLAY_ORDER:      FnDelSwitch_O_DISPLAY_ORDER,
+			FnDelSwitch_O_ATTRIBUTES:         FnDelSwitch_O_ATTRIBUTES,
+			FnDelSwitch_O_SWITCHES_REVISION:  FnDelSwitch_O_SWITCHES_REVISION,
+			FnDelSwitch_O_ATTRIBUTES_VERSION: FnDelSwitch_O_ATTRIBUTES_VERSION,
+			baseErrNotFound:                  FnDelSwitch_ERR_NOT_FOUND,
 		}
 	}
 	funcMap[FnAddSwitchUpstream] = func() map[string]string {
@@ -147,6 +153,7 @@ func init() {
 			FnAddSwitchUpstream_O_UPSTREAM_SWITCH_ID:   FnAddSwitchUpstream_O_UPSTREAM_SWITCH_ID,
 			FnAddSwitchUpstream_O_DOWNSTREAM_SWITCH_ID: FnAddSwitchUpstream_O_DOWNSTREAM_SWITCH_ID,
 			FnAddSwitchUpstream_O_ATTRIBUTES:           FnAddSwitchUpstream_O_ATTRIBUTES,
+			FnAddSwitchUpstream_O_ATTRIBUTES_VERSION:   FnAddSwitchUpstream_O_ATTRIBUTES_VERSION,
 			baseErrSelfReference:                       FnAddSwitchUpstream_ERR_SELF_REFERENCE,
 			baseErrCycleDetected:                       FnAddSwitchUpstream_ERR_CYCLE_DETECTED,
 		}

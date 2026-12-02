@@ -24,7 +24,7 @@ func (s *pgSwitches) GetSwitches(ctx context.Context, userEmail string, switchPa
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
+	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `
 		FROM ` + schema.SwitchesTable + `
 		JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
 		WHERE ` + schema.FullSwitches_SWITCH_PANEL_ID + ` = $1
@@ -44,7 +44,7 @@ func (s *pgSwitches) GetSwitches(ctx context.Context, userEmail string, switchPa
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(append(sw.Values(fields), &sw.SwitchesRevision)...); err != nil {
+		if err := rows.Scan(append(sw.Values(fields), &sw.SwitchesRevision, &sw.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -60,7 +60,7 @@ func (s *pgSwitches) GetSwitch(ctx context.Context, userEmail string, switchId m
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
+	query := `SELECT ` + keys + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `
 		FROM ` + schema.SwitchesTable + `
 		JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
 		WHERE ` + schema.FullSwitches_ID + ` = $1
@@ -71,7 +71,7 @@ func (s *pgSwitches) GetSwitch(ctx context.Context, userEmail string, switchId m
 		  )`
 
 	var sw models.Switch
-	err = s.pool.QueryRow(ctx, query, switchId, userEmail, models.PublicAccessEmail).Scan(append(sw.Values(fields), &sw.SwitchesRevision)...)
+	err = s.pool.QueryRow(ctx, query, switchId, userEmail, models.PublicAccessEmail).Scan(append(sw.Values(fields), &sw.SwitchesRevision, &sw.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -101,7 +101,7 @@ func (s *pgSwitches) AddSwitch(ctx context.Context, userEmail string, switchPane
 			INSERT INTO ` + schema.SwitchesTable + ` (` + schema.Switches_NAME + `, ` + schema.Switches_SWITCH_PANEL_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `, ` + schema.Switches_ATTRIBUTES + `)
 			SELECT $3, $1, permitted.` + schema.SwitchPanels_SPACE_GROUP_ID + `, next_order.` + schema.Switches_DISPLAY_ORDER + `, $4::json
 			FROM permitted, next_order
-			RETURNING ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `
+			RETURNING ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `, ` + schema.Switches_ATTRIBUTES_VERSION + `
 		),
 		bumped AS (
 			UPDATE ` + schema.SwitchPanelsTable + `
@@ -109,13 +109,13 @@ func (s *pgSwitches) AddSwitch(ctx context.Context, userEmail string, switchPane
 			WHERE ` + schema.SwitchPanels_ID + ` = $1 AND EXISTS (SELECT 1 FROM inserted)
 			RETURNING ` + schema.SwitchPanels_SWITCHES_REVISION + `
 		)
-		SELECT ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `, ` + schema.SwitchPanels_SWITCHES_REVISION + ` FROM inserted, bumped
+		SELECT ` + schema.Switches_ID + `, ` + schema.Switches_SPACE_GROUP_ID + `, ` + schema.Switches_DISPLAY_ORDER + `, ` + schema.SwitchPanels_SWITCHES_REVISION + `, ` + schema.Switches_ATTRIBUTES_VERSION + ` FROM inserted, bumped
 	`
 
 	sw := &models.Switch{Name: name, SwitchPanelId: switchPanelId, Attributes: attributes}
 
 	err := s.pool.QueryRow(ctx, query, switchPanelId, userEmail, name, attributes).
-		Scan(&sw.Id, &sw.SpaceGroupId, &sw.DisplayOrder, &sw.SwitchesRevision)
+		Scan(&sw.Id, &sw.SpaceGroupId, &sw.DisplayOrder, &sw.SwitchesRevision, &sw.AttributesVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -140,7 +140,7 @@ func (s *pgSwitches) MoveSwitch(ctx context.Context, userEmail string, switchId 
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision)...); err != nil {
+		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision, &sw.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -162,7 +162,11 @@ func (s *pgSwitches) MoveSwitch(ctx context.Context, userEmail string, switchId 
 	return switches, nil
 }
 
-func (s *pgSwitches) SetSwitch(ctx context.Context, userEmail string, switchId models.SwitchId, name *string, attributes models.Attributes) (*models.Switch, error) {
+func (s *pgSwitches) SetSwitch(ctx context.Context, userEmail string, switchId models.SwitchId, name *string, attributes models.Attributes, attributesVersion int) (*models.Switch, error) {
+	if attributes != nil && attributesVersion == 0 {
+		return nil, repository.ErrNoVersion
+	}
+
 	query := `
 		WITH permitted AS (
 			SELECT ` + schema.FullSwitches_SWITCH_PANEL_ID + `
@@ -172,40 +176,54 @@ func (s *pgSwitches) SetSwitch(ctx context.Context, userEmail string, switchId m
 			WHERE ` + schema.FullSwitches_ID + ` = $1 AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $2 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
 			FOR UPDATE OF ` + schema.SwitchPanelsTable + `
 		),
-		bumped AS (
-			UPDATE ` + schema.SwitchPanelsTable + `
-			SET ` + schema.SwitchPanels_SWITCHES_REVISION + ` = ` + schema.SwitchPanels_SWITCHES_REVISION + ` + CASE WHEN $3::varchar IS NULL THEN 0 ELSE 1 END
-			FROM permitted
-			WHERE ` + schema.FullSwitchPanels_ID + ` = permitted.` + schema.Switches_SWITCH_PANEL_ID + `
-			RETURNING ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
-		),
 		updated AS (
 			UPDATE ` + schema.SwitchesTable + `
 			SET ` + schema.Switches_NAME + ` = COALESCE($3, ` + schema.Switches_NAME + `),
 				` + schema.Switches_ATTRIBUTES + ` = COALESCE($4::json, ` + schema.Switches_ATTRIBUTES + `),
 				` + schema.Switches_ATTRIBUTES_VERSION + ` = ` + schema.Switches_ATTRIBUTES_VERSION + ` + CASE WHEN $4::json IS NULL THEN 0 ELSE 1 END
 			WHERE ` + schema.Switches_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted)
-			RETURNING ` + models.SWITCH_ALL_COLUMNS + `
+				AND ($4::json IS NULL OR ` + schema.Switches_ATTRIBUTES_VERSION + ` = $5)
+			RETURNING ` + models.SWITCH_ALL_COLUMNS + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `
+		),
+		bumped AS (
+			UPDATE ` + schema.SwitchPanelsTable + `
+			SET ` + schema.SwitchPanels_SWITCHES_REVISION + ` = ` + schema.SwitchPanels_SWITCHES_REVISION + ` + CASE WHEN $3::varchar IS NULL THEN 0 ELSE 1 END
+			FROM updated
+			WHERE ` + schema.FullSwitchPanels_ID + ` = updated.` + schema.Switches_SWITCH_PANEL_ID + `
+			RETURNING ` + schema.FullSwitchPanels_SWITCHES_REVISION + `
 		)
 		SELECT
+			true,
 			updated.` + schema.Switches_ID + `,
 			updated.` + schema.Switches_NAME + `,
 			updated.` + schema.Switches_SWITCH_PANEL_ID + `,
 			updated.` + schema.Switches_SPACE_GROUP_ID + `,
 			updated.` + schema.Switches_DISPLAY_ORDER + `,
 			updated.` + schema.Switches_ATTRIBUTES + `,
-			bumped.` + schema.SwitchPanels_SWITCHES_REVISION + `
+			bumped.` + schema.SwitchPanels_SWITCHES_REVISION + `,
+			updated.` + schema.Switches_ATTRIBUTES_VERSION + `
 		FROM updated
 		CROSS JOIN bumped
+		UNION ALL
+		SELECT false, ` + models.SWITCH_ALL_COLUMNS + `, ` + schema.FullSwitchPanels_SWITCHES_REVISION + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `
+		FROM ` + schema.SwitchesTable + `
+		JOIN ` + schema.SwitchPanelsTable + ` ON ` + schema.JoinSwitches_SwitchPanels + `
+		WHERE ` + schema.FullSwitches_ID + ` = $1 AND EXISTS (SELECT 1 FROM permitted) AND NOT EXISTS (SELECT 1 FROM updated)
 	`
 
+	var applied bool
 	sw := &models.Switch{}
-	err := s.pool.QueryRow(ctx, query, switchId, userEmail, name, attributes).Scan(append(sw.AllValues(), &sw.SwitchesRevision)...)
+	values := append([]any{&applied}, sw.AllValues()...)
+
+	err := s.pool.QueryRow(ctx, query, switchId, userEmail, name, attributes, attributesVersion).Scan(append(values, &sw.SwitchesRevision, &sw.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !applied {
+		return nil, repository.ErrStaleVersion
 	}
 
 	sw.Build()
@@ -225,7 +243,7 @@ func (s *pgSwitches) DelSwitch(ctx context.Context, userEmail string, switchId m
 	switches := make([]models.Switch, 0)
 	for rows.Next() {
 		var sw models.Switch
-		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision)...); err != nil {
+		if err := rows.Scan(append(sw.AllValues(), &sw.SwitchesRevision, &sw.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -265,7 +283,7 @@ func (s *pgSwitches) GetSwitchUpstreams(ctx context.Context, userEmail string, s
 		return nil, err
 	}
 
-	query := `SELECT ` + keys + `,` + schema.FullSwitchLinks_ATTRIBUTES + `
+	query := `SELECT ` + keys + `,` + schema.FullSwitchLinks_ATTRIBUTES + `, ` + schema.FullSwitches_ATTRIBUTES_VERSION + `, ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + `
 		FROM ` + schema.SwitchLinksTable + `
 		JOIN ` + schema.SwitchesTable + ` ON ` + schema.FullSwitches_ID + ` = ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + `
 		WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $1
@@ -280,7 +298,7 @@ func (s *pgSwitches) GetSwitchUpstreams(ctx context.Context, userEmail string, s
 	upstreams := make([]models.LinkedSwitch, 0)
 	for rows.Next() {
 		var upstream models.LinkedSwitch
-		if err := rows.Scan(upstream.Values(fields)...); err != nil {
+		if err := rows.Scan(append(upstream.Values(fields), &upstream.AttributesVersion, &upstream.Link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		upstream.Build()
@@ -294,7 +312,7 @@ func (s *pgSwitches) AddSwitchUpstream(ctx context.Context, userEmail string, sw
 	query := `SELECT ` + schema.FnAddSwitchUpstream_OUTPUTS + ` FROM ` + schema.FnAddSwitchUpstream + `($1, $2, $3, $4)`
 
 	var link models.SwitchLink
-	err := s.pool.QueryRow(ctx, query, userEmail, switchId, upstreamSwitchId, attributes).Scan(link.Values()...)
+	err := s.pool.QueryRow(ctx, query, userEmail, switchId, upstreamSwitchId, attributes).Scan(append(link.Values(), &link.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
@@ -316,24 +334,48 @@ func (s *pgSwitches) AddSwitchUpstream(ctx context.Context, userEmail string, sw
 	return &link, nil
 }
 
-func (s *pgSwitches) SetSwitchUpstream(ctx context.Context, userEmail string, switchId, upstreamSwitchId models.SwitchId, attributes models.Attributes) (*models.SwitchLink, error) {
-	query := `
-		UPDATE ` + schema.SwitchLinksTable + `
-		SET ` + schema.SwitchLinks_ATTRIBUTES + ` = $1,
-			` + schema.SwitchLinks_ATTRIBUTES_VERSION + ` = ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + ` + 1
-		WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $2 AND ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + ` = $3 AND EXISTS (
-			SELECT 1 FROM ` + schema.SpaceGroupACLsTable + `
-			WHERE ` + schema.JoinSpaceGroupACLs_SwitchLinks + ` AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $4 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
-		)
-		RETURNING ` + models.SWITCH_LINK_COLUMNS
+func (s *pgSwitches) SetSwitchUpstream(ctx context.Context, userEmail string, switchId, upstreamSwitchId models.SwitchId, attributes models.Attributes, attributesVersion int) (*models.SwitchLink, error) {
+	if attributesVersion == 0 {
+		return nil, repository.ErrNoVersion
+	}
 
+	query := `
+		WITH permitted AS (
+			SELECT 1
+			FROM ` + schema.SwitchLinksTable + `
+			JOIN ` + schema.SpaceGroupACLsTable + ` ON ` + schema.JoinSpaceGroupACLs_SwitchLinks + `
+			WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $2 AND ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + ` = $3
+				AND ` + schema.FullSpaceGroupACLs_USER_EMAIL + ` = $4 AND ` + schema.FilterSpaceGroupACLs_IsEditor + `
+		),
+		updated AS (
+			UPDATE ` + schema.SwitchLinksTable + `
+			SET ` + schema.SwitchLinks_ATTRIBUTES + ` = $1,
+				` + schema.SwitchLinks_ATTRIBUTES_VERSION + ` = ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + ` + 1
+			WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $2 AND ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + ` = $3
+				AND EXISTS (SELECT 1 FROM permitted) AND ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + ` = $5
+			RETURNING ` + models.SWITCH_LINK_COLUMNS + `, ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + `
+		)
+		SELECT true, updated.* FROM updated
+		UNION ALL
+		SELECT false, ` + models.SWITCH_LINK_COLUMNS + `, ` + schema.FullSwitchLinks_ATTRIBUTES_VERSION + `
+		FROM ` + schema.SwitchLinksTable + `
+		WHERE ` + schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID + ` = $2 AND ` + schema.FullSwitchLinks_UPSTREAM_SWITCH_ID + ` = $3
+			AND EXISTS (SELECT 1 FROM permitted) AND NOT EXISTS (SELECT 1 FROM updated)
+	`
+
+	var applied bool
 	var link models.SwitchLink
-	err := s.pool.QueryRow(ctx, query, attributes, switchId, upstreamSwitchId, userEmail).Scan(link.Values()...)
+	values := append([]any{&applied}, link.Values()...)
+
+	err := s.pool.QueryRow(ctx, query, attributes, switchId, upstreamSwitchId, userEmail, attributesVersion).Scan(append(values, &link.AttributesVersion)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
+	}
+	if !applied {
+		return nil, repository.ErrStaleVersion
 	}
 
 	return &link, nil
@@ -374,7 +416,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 			FROM `+schema.SwitchLinksTable+`
 			JOIN switch_chain ON `+schema.FullSwitchLinks_UPSTREAM_SWITCH_ID+` = switch_chain.id
 		)
-		SELECT `+models.SWITCH_ALL_COLUMNS+`, `+models.SWITCH_PANEL_WITH_POSITION_COLUMNS+`
+		SELECT `+models.SWITCH_ALL_COLUMNS+`, `+models.SWITCH_PANEL_WITH_POSITION_COLUMNS+`, `+schema.FullSwitches_ATTRIBUTES_VERSION+`, `+schema.FullSwitchPanels_ATTRIBUTES_VERSION+`
 		FROM switch_chain
 		JOIN `+schema.SwitchesTable+` ON `+schema.FullSwitches_ID+` = switch_chain.id
 		JOIN `+schema.SwitchPanelsTable+` ON `+schema.JoinSwitches_SwitchPanels+`
@@ -395,7 +437,8 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 	switchIds := make([]models.SwitchId, 0)
 	for switchRows.Next() {
 		var sw models.ChainSwitch
-		if err := switchRows.Scan(sw.ValuesWithPanel()...); err != nil {
+		values := sw.ValuesWithPanel()
+		if err := switchRows.Scan(append(values, &sw.AttributesVersion, &sw.SwitchPanel.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		sw.Build()
@@ -410,7 +453,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 	}
 
 	switchLinkRows, err := s.pool.Query(ctx, `
-		SELECT `+models.SWITCH_LINK_COLUMNS+`
+		SELECT `+models.SWITCH_LINK_COLUMNS+`, `+schema.FullSwitchLinks_ATTRIBUTES_VERSION+`
 		FROM `+schema.SwitchLinksTable+`
 		WHERE `+schema.FullSwitchLinks_UPSTREAM_SWITCH_ID+` = ANY($1::text[]::uuid[])
 		ORDER BY `+schema.FullSwitchLinks_UPSTREAM_SWITCH_ID+`, `+schema.FullSwitchLinks_DOWNSTREAM_SWITCH_ID+`
@@ -422,7 +465,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 
 	for switchLinkRows.Next() {
 		var link models.SwitchLink
-		if err := switchLinkRows.Scan(link.Values()...); err != nil {
+		if err := switchLinkRows.Scan(append(link.Values(), &link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		chain.SwitchLinks = append(chain.SwitchLinks, link)
@@ -432,7 +475,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 	}
 
 	deviceRows, err := s.pool.Query(ctx, `
-		SELECT `+models.DEVICE_WITH_POSITION_COLUMNS+`
+		SELECT `+models.DEVICE_WITH_POSITION_COLUMNS+`, `+schema.FullDevices_ATTRIBUTES_VERSION+`
 		FROM `+schema.DevicesTable+`
 		LEFT JOIN `+schema.DevicePositionsTable+` ON `+schema.JoinDevicePositions_Devices+`
 		WHERE `+schema.FullDevices_ID+` IN (
@@ -449,7 +492,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 
 	for deviceRows.Next() {
 		var device models.Device
-		if err := deviceRows.Scan(device.ValuesWithPosition()...); err != nil {
+		if err := deviceRows.Scan(append(device.ValuesWithPosition(), &device.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		device.Build()
@@ -460,7 +503,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 	}
 
 	deviceLinkRows, err := s.pool.Query(ctx, `
-		SELECT `+models.DEVICE_LINK_COLUMNS+`
+		SELECT `+models.DEVICE_LINK_COLUMNS+`, `+schema.FullDeviceSwitches_ATTRIBUTES_VERSION+`
 		FROM `+schema.DeviceSwitchesTable+`
 		WHERE `+schema.FullDeviceSwitches_SWITCH_ID+` = ANY($1::text[]::uuid[])
 		ORDER BY `+schema.FullDeviceSwitches_SWITCH_ID+`, `+schema.FullDeviceSwitches_DEVICE_ID+`
@@ -472,7 +515,7 @@ func (s *pgSwitches) GetSwitchDownstream(ctx context.Context, userEmail string, 
 
 	for deviceLinkRows.Next() {
 		var link models.DeviceLink
-		if err := deviceLinkRows.Scan(link.Values()...); err != nil {
+		if err := deviceLinkRows.Scan(append(link.Values(), &link.AttributesVersion)...); err != nil {
 			return nil, err
 		}
 		chain.DeviceLinks = append(chain.DeviceLinks, link)

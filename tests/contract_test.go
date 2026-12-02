@@ -145,7 +145,7 @@ func TestContract(t *testing.T) {
 		expectText(t, data, "renamed", "name")
 		expectText(t, data, "B1", "attributes", "location")
 
-		body := map[string]any{"attributes": map[string]any{"location": "B2"}}
+		body := map[string]any{"attributes": map[string]any{"location": "B2"}, "attributes_version": field(t, data, "attributes_version")}
 		req = newRequest(t, http.MethodPut, switchPanelPath, body)
 		data = c.checkShape(req, http.StatusOK, successShape(switchPanelShape()))
 		expectText(t, data, "renamed", "name")
@@ -179,7 +179,7 @@ func TestContract(t *testing.T) {
 			c.checkShape(req, http.StatusOK, successShape(tc.data))
 		}
 
-		body := map[string]any{"name": "renamed", "attributes": map[string]any{"rating": 16}}
+		body := map[string]any{"name": "renamed", "attributes": map[string]any{"rating": 16}, "attributes_version": field(t, data, "attributes_version")}
 		req = newRequest(t, http.MethodPut, childPath, body)
 		data = c.checkShape(req, http.StatusOK, successShape(switchShape()))
 		expectText(t, data, "renamed", "name")
@@ -189,7 +189,11 @@ func TestContract(t *testing.T) {
 		data = c.checkShape(req, http.StatusOK, successShape(switchShape()))
 		expectInt(t, data, 16, "attributes", "rating")
 
-		body = map[string]any{"attributes": map[string]any{"cable": "5.5mm2"}}
+		req = newRequest(t, http.MethodGet, childPath+"/upstreams", nil)
+		data = c.checkShape(req, http.StatusOK, successShape(arrayOf(linkedSwitchShape())))
+		linkVersion := field(t, data, "0", "link", "attributes_version")
+
+		body = map[string]any{"attributes": map[string]any{"cable": "5.5mm2"}, "attributes_version": linkVersion}
 		req = newRequest(t, http.MethodPut, upstreamPath, body)
 		data = c.checkShape(req, http.StatusOK, successShape(switchLinkShape()))
 		expectText(t, data, "5.5mm2", "attributes", "cable")
@@ -219,14 +223,18 @@ func TestContract(t *testing.T) {
 		data = c.checkShape(req, http.StatusOK, successShape(deviceShape()))
 		expectPosition(t, data, 4, 5, 6)
 
-		body = map[string]any{"name": "renamed", "attributes": map[string]any{"watts": 1500}}
+		body = map[string]any{"name": "renamed", "attributes": map[string]any{"watts": 1500}, "attributes_version": field(t, data, "attributes_version")}
 		req = newRequest(t, http.MethodPut, devicePath, body)
 		data = c.checkShape(req, http.StatusOK, successShape(deviceShape()))
 		expectInt(t, data, 1500, "attributes", "watts")
 		expectPosition(t, data, 4, 5, 6)
 
 		detachPath := fmt.Sprintf("%s/switches/%s", devicePath, childId)
-		body = map[string]any{"attributes": map[string]any{"socket": "B2"}}
+		req = newRequest(t, http.MethodGet, devicePath+"/switches", nil)
+		data = c.checkShape(req, http.StatusOK, successShape(arrayOf(linkedSwitchShape())))
+		linkVersion := field(t, data, "0", "link", "attributes_version")
+
+		body = map[string]any{"attributes": map[string]any{"socket": "B2"}, "attributes_version": linkVersion}
 		req = newRequest(t, http.MethodPut, detachPath, body)
 		data = c.checkShape(req, http.StatusOK, successShape(deviceLinkShape()))
 		expectText(t, data, "B2", "attributes", "socket")
@@ -272,7 +280,7 @@ func TestContract(t *testing.T) {
 			{http.MethodPost, rootPath + "/upstreams", map[string]any{"upstream_switch_id": rootId}, http.StatusBadRequest},
 			{http.MethodPost, rootPath + "/upstreams", map[string]any{"upstream_switch_id": childId}, http.StatusBadRequest},
 			{http.MethodPost, childPath + "/upstreams", map[string]any{"upstream_switch_id": rootId}, http.StatusConflict},
-			{http.MethodPut, rootPath + "/upstreams/" + uuid.Nil.String(), map[string]any{"attributes": map[string]any{}}, http.StatusNotFound},
+			{http.MethodPut, rootPath + "/upstreams/" + uuid.Nil.String(), map[string]any{"attributes": map[string]any{}, "attributes_version": 1}, http.StatusNotFound},
 			{http.MethodPut, upstreamPath, map[string]any{}, http.StatusBadRequest},
 			{http.MethodPut, devicePath, map[string]any{"attributes": []int{1}}, http.StatusBadRequest},
 			{http.MethodPut, devicePath, map[string]any{"attributes": "text"}, http.StatusBadRequest},
