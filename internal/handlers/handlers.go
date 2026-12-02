@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"acrocuit/internal/options"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/storage"
 
 	"github.com/gin-gonic/gin"
@@ -9,11 +10,12 @@ import (
 
 type controller struct {
 	*storage.Storage
+	hub     *realtime.Hub
 	options *options.Options
 }
 
-func New(g *gin.Engine, s *storage.Storage, requireIdentity gin.HandlerFunc, opts *options.Options) {
-	base := controller{s, opts}
+func New(g *gin.Engine, s *storage.Storage, hub *realtime.Hub, requireIdentity gin.HandlerFunc, opts *options.Options) {
+	base := controller{s, hub, opts}
 
 	{
 		r := g.Group("api/meta")

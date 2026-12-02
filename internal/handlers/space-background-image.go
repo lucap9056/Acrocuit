@@ -3,6 +3,7 @@ package handlers
 import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"errors"
 	"fmt"
@@ -74,6 +75,8 @@ func (ctr *spacesController) SetBackgroundImage(c *gin.Context) {
 		return
 	}
 
+	publish(c, ctr.hub, space.SpaceGroupId, realtime.SpaceUpdated, spaceId, space)
+
 	response.OK(c, space)
 }
 
@@ -89,6 +92,8 @@ func (ctr *spacesController) DelBackgroundImage(c *gin.Context) {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, space.SpaceGroupId, realtime.SpaceUpdated, spaceId, space)
 
 	response.OK(c, space)
 }

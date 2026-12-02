@@ -3,6 +3,7 @@ package handlers
 import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"github.com/google/uuid"
 	"net/http"
@@ -71,11 +72,18 @@ func (ctr *devicesController) SetDevice(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	device, err := ctr.Devices.SetDevice(c.Request.Context(), userEmail, deviceId, req.Name, req.Position, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceUpdated, deviceId, device)
 
 	response.OK(c, device)
 }
@@ -92,11 +100,18 @@ func (ctr *devicesController) SetDevicePosition(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	device, err := ctr.Devices.SetDevicePosition(c.Request.Context(), userEmail, deviceId, *req.Position)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceUpdated, deviceId, device)
 
 	response.OK(c, device)
 }
@@ -108,11 +123,18 @@ func (ctr *devicesController) DelDevice(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	devices, err := ctr.Devices.DelDevice(c.Request.Context(), userEmail, deviceId)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceDeleted, deviceId, devices)
 
 	response.OK(c, devices)
 }
@@ -151,11 +173,18 @@ func (ctr *devicesController) AddDeviceSwitch(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	link, err := ctr.Devices.AddDeviceSwitch(c.Request.Context(), userEmail, deviceId, models.SwitchId(req.SwitchId.String()), req.Attributes.OrEmpty())
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceSwitchCreated, deviceId, link)
 
 	response.OK(c, link)
 }
@@ -176,11 +205,18 @@ func (ctr *devicesController) SetDeviceSwitch(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	link, err := ctr.Devices.SetDeviceSwitch(c.Request.Context(), userEmail, deviceId, switchId, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceSwitchUpdated, deviceId, link)
 
 	response.OK(c, link)
 }
@@ -196,10 +232,18 @@ func (ctr *devicesController) DelDeviceSwitch(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfDevice(c, deviceId)
+	if !ok {
+		return
+	}
+
 	if err := ctr.Devices.DelDeviceSwitch(c.Request.Context(), userEmail, deviceId, switchId); err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	link := models.DeviceLink{DeviceId: deviceId, SwitchId: switchId}
+	publish(c, ctr.hub, spaceGroupId, realtime.DeviceSwitchDeleted, deviceId, link)
 
 	response.Empty(c, http.StatusOK)
 }

@@ -5,6 +5,7 @@ import (
 	"acrocuit/internal/handlers"
 	"acrocuit/internal/logs"
 	"acrocuit/internal/options"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"acrocuit/internal/setup"
 	"acrocuit/internal/storage"
@@ -20,6 +21,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/lucap9056/go-lifecycle/v2/lifecycle"
 	"github.com/lucap9056/go-lifecycle/v2/runner"
+	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
 
@@ -51,9 +53,24 @@ func main() {
 		}
 		lc.OnExit(s.Close)
 
+		redisClient, err := connectRedis(ctx, cfg.RedisURL)
+		if err != nil {
+			return err
+		}
+		if redisClient != nil {
+			lc.OnExit(func() { redisClient.Close() })
+		}
+
+		hub := realtime.NewHub(redisClient)
+		lc.OnExit(func() {
+			if err := hub.Close(); err != nil {
+				logs.Out.Error("realtime hub close failed", zap.Error(err))
+			}
+		})
+
 		r := gin.New()
 		r.Use(logs.RequestLogger(), response.Recovery())
-		handlers.New(r, s, requireIdentity, cfg.Options)
+		handlers.New(r, s, hub, requireIdentity, cfg.Options)
 
 		listener, err := createListener(cfg.HTTP.Addr)
 		if err != nil {
@@ -71,6 +88,7 @@ func main() {
 			zap.String("environment", string(cfg.Options.Environment)),
 			zap.String("auth", string(cfg.Options.Auth.Mode)),
 			zap.String("database", string(cfg.Options.Database.Driver)),
+			zap.Bool("redis", redisClient != nil),
 		}
 		if cfg.Options.Database.Driver == options.DriverSQLite {
 			startupFields = append(startupFields, zap.String("database_path", cfg.Options.Database.Source))
@@ -91,6 +109,25 @@ func main() {
 	if err != nil {
 		logs.Out.Fatal("acrocuit exited with error", zap.Error(err))
 	}
+}
+
+func connectRedis(ctx context.Context, url string) (*redis.Client, error) {
+	if url == "" {
+		return nil, nil
+	}
+
+	redisOpts, err := redis.ParseURL(url)
+	if err != nil {
+		return nil, err
+	}
+
+	client := redis.NewClient(redisOpts)
+	if err := client.Ping(ctx).Err(); err != nil {
+		client.Close()
+		return nil, err
+	}
+
+	return client, nil
 }
 
 func createListener(addr string) (net.Listener, error) {

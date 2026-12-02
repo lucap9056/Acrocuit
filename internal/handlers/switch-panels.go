@@ -3,7 +3,9 @@ package handlers
 import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
+	"acrocuit/schema"
 
 	"github.com/gin-gonic/gin"
 )
@@ -70,6 +72,8 @@ func (ctr *switchPanelsController) SetSwitchPanel(c *gin.Context) {
 		return
 	}
 
+	publish(c, ctr.hub, switchPanel.SpaceGroupId, realtime.SwitchPanelUpdated, switchPanelId, switchPanel)
+
 	response.OK(c, switchPanel)
 }
 
@@ -95,6 +99,8 @@ func (ctr *switchPanelsController) SetSwitchPanelPosition(c *gin.Context) {
 		return
 	}
 
+	publish(c, ctr.hub, switchPanel.SpaceGroupId, realtime.SwitchPanelUpdated, switchPanelId, switchPanel)
+
 	response.OK(c, switchPanel)
 }
 
@@ -105,11 +111,19 @@ func (ctr *switchPanelsController) DelSwitchPanel(c *gin.Context) {
 		return
 	}
 
+	current, err := ctr.SwitchPanels.GetSwitchPanel(c.Request.Context(), userEmail, switchPanelId, schema.SwitchPanels_SPACE_GROUP_ID)
+	if err != nil {
+		handleStorageErr(c, err)
+		return
+	}
+
 	switchPanels, err := ctr.SwitchPanels.DelSwitchPanel(c.Request.Context(), userEmail, switchPanelId)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, current.SpaceGroupId, realtime.SwitchPanelDeleted, switchPanelId, switchPanels)
 
 	response.OK(c, switchPanels)
 }
@@ -153,6 +167,8 @@ func (ctr *switchPanelsController) AddSwitch(c *gin.Context) {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, sw.SpaceGroupId, realtime.SwitchCreated, sw.Id, sw)
 
 	response.OK(c, sw)
 }

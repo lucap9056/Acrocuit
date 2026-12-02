@@ -13,6 +13,7 @@ type Config struct {
 	HTTP     *HTTPConfig
 	Options  *options.Options
 	Logging  *logs.Config
+	RedisURL string
 	Warnings []string
 }
 
@@ -35,6 +36,7 @@ const (
 	envLogMaxBackups     = "LOG_MAX_BACKUPS"
 	envLogMaxAge         = "LOG_MAX_AGE"
 	envLogCompress       = "LOG_COMPRESS"
+	envRedisURL          = "REDIS_URL"
 )
 
 const (
@@ -109,6 +111,7 @@ func Load() *Config {
 			MaxAge:     getEnvInt(envLogMaxAge, 28),
 			Compress:   getEnvBool(envLogCompress, true),
 		},
+		RedisURL: getEnv(envRedisURL, ""),
 		Warnings: warnings,
 	}
 }

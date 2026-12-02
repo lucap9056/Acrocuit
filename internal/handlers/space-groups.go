@@ -3,6 +3,7 @@ package handlers
 import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"acrocuit/schema"
 	"net/http"
@@ -103,6 +104,8 @@ func (ctr *spaceGroupsController) EditSpaceGroupName(c *gin.Context) {
 		return
 	}
 
+	publish(c, ctr.hub, spaceGroupId, realtime.SpaceGroupUpdated, spaceGroupId, spaceGroup)
+
 	response.OK(c, spaceGroup)
 }
 
@@ -117,6 +120,8 @@ func (ctr *spaceGroupsController) DelSpaceGroup(c *gin.Context) {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SpaceGroupDeleted, spaceGroupId, nil)
 
 	response.Empty(c, http.StatusOK)
 }
@@ -164,6 +169,8 @@ func (ctr *spaceGroupsController) AddSpace(c *gin.Context) {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SpaceCreated, space.Id, space)
 
 	response.OK(c, space)
 }

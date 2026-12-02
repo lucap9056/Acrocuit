@@ -3,6 +3,7 @@ package handlers
 import (
 	"acrocuit/internal/auth"
 	"acrocuit/internal/models"
+	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"github.com/google/uuid"
 	"net/http"
@@ -98,6 +99,8 @@ func (ctr *switchesController) SetSwitch(c *gin.Context) {
 		return
 	}
 
+	publish(c, ctr.hub, sw.SpaceGroupId, realtime.SwitchUpdated, switchId, sw)
+
 	response.OK(c, sw)
 }
 
@@ -108,11 +111,18 @@ func (ctr *switchesController) DelSwitch(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfSwitch(c, switchId)
+	if !ok {
+		return
+	}
+
 	switches, err := ctr.Switches.DelSwitch(c.Request.Context(), userEmail, switchId)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SwitchDeleted, switchId, switches)
 
 	response.OK(c, switches)
 }
@@ -129,11 +139,18 @@ func (ctr *switchesController) SetSwitchOrder(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfSwitch(c, switchId)
+	if !ok {
+		return
+	}
+
 	switches, err := ctr.Switches.MoveSwitch(c.Request.Context(), userEmail, switchId, req.DisplayOrder, req.FromDisplayOrder)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SwitchMoved, switchId, switches)
 
 	response.OK(c, switches)
 }
@@ -172,11 +189,18 @@ func (ctr *switchesController) AddSwitchUpstream(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfSwitch(c, switchId)
+	if !ok {
+		return
+	}
+
 	link, err := ctr.Switches.AddSwitchUpstream(c.Request.Context(), userEmail, switchId, models.SwitchId(req.UpstreamSwitchId.String()), req.Attributes.OrEmpty())
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SwitchUpstreamCreated, switchId, link)
 
 	response.OK(c, link)
 }
@@ -197,11 +221,18 @@ func (ctr *switchesController) SetSwitchUpstream(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfSwitch(c, switchId)
+	if !ok {
+		return
+	}
+
 	link, err := ctr.Switches.SetSwitchUpstream(c.Request.Context(), userEmail, switchId, upstreamSwitchId, req.Attributes, req.AttributesVersion)
 	if err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	publish(c, ctr.hub, spaceGroupId, realtime.SwitchUpstreamUpdated, switchId, link)
 
 	response.OK(c, link)
 }
@@ -217,10 +248,18 @@ func (ctr *switchesController) DelSwitchUpstream(c *gin.Context) {
 		return
 	}
 
+	spaceGroupId, ok := ctr.spaceGroupOfSwitch(c, switchId)
+	if !ok {
+		return
+	}
+
 	if err := ctr.Switches.DelSwitchUpstream(c.Request.Context(), userEmail, switchId, upstreamSwitchId); err != nil {
 		handleStorageErr(c, err)
 		return
 	}
+
+	link := models.SwitchLink{UpstreamSwitchId: upstreamSwitchId, DownstreamSwitchId: switchId}
+	publish(c, ctr.hub, spaceGroupId, realtime.SwitchUpstreamDeleted, switchId, link)
 
 	response.Empty(c, http.StatusOK)
 }
