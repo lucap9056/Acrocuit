@@ -29,6 +29,7 @@
   import {
     addDeviceSwitch,
     fetchDeviceSwitches,
+    watchDeviceSwitches,
     removeDeviceSwitch,
     setDeviceSwitchAttributes,
   } from "@/lib/cache/device-switches";
@@ -74,6 +75,14 @@
   const upstreamIds = $derived(upstreams?.map((sw) => sw.id) ?? []);
 
   onMount((signal) => {
+    watchDeviceSwitches(
+      session,
+      device.id,
+      (sws) => {
+        upstreams = sws;
+      },
+      signal,
+    );
     fetchDeviceSwitches(session, device.id)
       .then((sws) => {
         if (!signal.aborted) {

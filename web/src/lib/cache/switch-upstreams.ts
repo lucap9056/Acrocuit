@@ -12,6 +12,8 @@ export const updateEachCache = cache.updateAll;
 
 export const fetchSwitchUpstreams = cache.fetch;
 
+export const watchSwitchUpstreams = cache.watch;
+
 export const addSwitchUpstream = (
   s: AuthSession,
   sw: SwitchId,

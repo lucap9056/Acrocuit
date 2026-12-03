@@ -30,6 +30,7 @@
   import {
     addSwitchUpstream,
     fetchSwitchUpstreams,
+    watchSwitchUpstreams,
     removeSwitchUpstream,
     setSwitchUpstreamAttributes,
   } from "@/lib/cache/switch-upstreams";
@@ -80,6 +81,14 @@
   ]);
 
   onMount((signal) => {
+    watchSwitchUpstreams(
+      session,
+      current.id,
+      (sws) => {
+        upstreams = sws;
+      },
+      signal,
+    );
     fetchSwitchUpstreams(session, current.id)
       .then((sws) => {
         if (!signal.aborted) {

@@ -12,6 +12,8 @@ export const updateEachCache = cache.updateAll;
 
 export const fetchDeviceSwitches = cache.fetch;
 
+export const watchDeviceSwitches = cache.watch;
+
 export const addDeviceSwitch = (
   s: AuthSession,
   device: DeviceId,
