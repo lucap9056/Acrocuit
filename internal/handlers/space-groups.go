@@ -21,6 +21,7 @@ type spaceGroupsController struct {
 const (
 	eventsKeepAliveInterval = 30 * time.Second
 	eventsMaxLifetime       = time.Hour
+	eventsExpiresAtHeader   = "X-Events-Expires-At"
 
 	paramSpaceGroupID = "spaceGroupId"
 	routeSpaceGroupID = ":" + paramSpaceGroupID
@@ -201,23 +202,24 @@ func (ctr *spaceGroupsController) StreamEvents(c *gin.Context) {
 	}
 	defer unsubscribe()
 
+	deadline := time.Now().Add(eventsMaxLifetime)
+	if expiresAt, ok := auth.ExpiresAt(c); ok && expiresAt.Before(deadline) {
+		deadline = expiresAt
+	}
+	ctx, cancel := context.WithDeadline(c.Request.Context(), deadline)
+	defer cancel()
+
 	header := c.Writer.Header()
 	header.Set("Content-Type", "text/event-stream")
 	header.Set("Cache-Control", "no-cache")
 	// nginx buffers proxied responses by default, which would hold events back until the buffer fills.
 	header.Set("X-Accel-Buffering", "no")
+	header.Set(eventsExpiresAtHeader, deadline.UTC().Format(time.RFC3339))
 	c.Status(http.StatusOK)
 	c.Writer.Flush()
 
 	keepAlive := time.NewTicker(eventsKeepAliveInterval)
 	defer keepAlive.Stop()
-
-	ctx, cancel := context.WithTimeout(c.Request.Context(), eventsMaxLifetime)
-	defer cancel()
-	if expiresAt, ok := auth.ExpiresAt(c); ok {
-		ctx, cancel = context.WithDeadline(ctx, expiresAt)
-		defer cancel()
-	}
 
 	for {
 		select {

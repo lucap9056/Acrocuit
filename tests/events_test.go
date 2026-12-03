@@ -24,6 +24,12 @@ func testStreamEvents(t *testing.T, c *client, _ *building) {
 	contentType := res.Header.Get("Content-Type")
 	assert.Equal(t, "text/event-stream", contentType)
 
+	rawExpiresAt := res.Header.Get("X-Events-Expires-At")
+	expiresAt, err := time.Parse(time.RFC3339, rawExpiresAt)
+	require.NoError(t, err, "parse X-Events-Expires-At")
+	maxExpiresAt := time.Now().Add(time.Hour)
+	assert.WithinDuration(t, maxExpiresAt, expiresAt, time.Minute, "stream expires within its max lifetime")
+
 	spaceId := newSpace(t, c, spaceGroupPath, "space")
 
 	var event realtime.Event
