@@ -8,6 +8,7 @@ packages:
       - "emails.go"
       - "errors.go"
       - "ids.go"
+      - "ref.go"
       - "sql_columns.go"
     frontmatter: |
       export type SpaceGroupId = Brand<string, "SpaceGroupId">;
@@ -21,3 +22,19 @@ packages:
       export type SpaceGroupRole = "owner" | "editor" | "viewer";
 
       export type SpaceGroupMemberRole = Exclude<SpaceGroupRole, "owner">;
+
+      export interface Ref<T extends string> {
+        id: T;
+      }
+      export interface SpaceGroupRef extends Ref<SpaceGroupId> {
+        spaces_revision?: number;
+      }
+      export interface SwitchPanelSpaceRef extends Ref<SpaceId> {
+        switch_panels_revision?: number;
+      }
+      export interface DeviceSpaceRef extends Ref<SpaceId> {
+        devices_revision?: number;
+      }
+      export interface SwitchPanelRef extends Ref<SwitchPanelId> {
+        switches_revision?: number;
+      }
