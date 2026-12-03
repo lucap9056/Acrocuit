@@ -10,6 +10,23 @@ import { unwrapApiResponse } from "@/api/response";
 
 const base = "api/space-groups";
 
+type SpaceGroupEventKind =
+  | "space_group"
+  | "space"
+  | "switch_panel"
+  | "switch"
+  | "switch_upstream"
+  | "device"
+  | "device_switch";
+
+type SpaceGroupEventAction = "created" | "updated" | "moved" | "deleted";
+
+export interface SpaceGroupEvent {
+  type: `${SpaceGroupEventKind}.${SpaceGroupEventAction}`;
+  id: string;
+  data?: unknown;
+}
+
 const getSpaceGroups = (auth: AuthSession) => {
   return auth
     .fetch(base, {
@@ -63,6 +80,20 @@ const deleteSpaceGroup = async (
       method: "DELETE",
     })
     .then(unwrapApiResponse<undefined>);
+};
+
+const streamEvents = (
+  auth: AuthSession,
+  spaceGroupId: SpaceGroupId,
+  signal: AbortSignal,
+) => {
+  return auth.fetch(`${base}/${spaceGroupId}/events`, {
+    method: "GET",
+    headers: {
+      Accept: "text/event-stream",
+    },
+    signal,
+  });
 };
 
 const getSpaces = async (auth: AuthSession, spaceGroupId: SpaceGroupId) => {
@@ -191,6 +222,7 @@ export default {
   getSpaceGroup,
   updateSpaceGroupName,
   deleteSpaceGroup,
+  streamEvents,
   getSpaces,
   addSpace,
   getMembers,

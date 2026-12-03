@@ -11,6 +11,7 @@ export { LocalAuthSession } from "./auth/local-auth-session";
 
 export type * from "./models";
 export { ApiError } from "./response";
+export type { SpaceGroupEvent } from "./space-groups";
 
 import auth from "./auth";
 import devices from "./devices";
