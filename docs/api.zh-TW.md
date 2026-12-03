@@ -33,10 +33,10 @@
 
 | 狀態碼 | 情況 |
 | :--- | :--- |
-| `400` | 路徑 ID 不是 UUID、body 不合法、`include` 含未知欄位、開關以自己為上游、連結會形成環，或成員的角色或 email 無效 |
+| `400` | 路徑 ID 不是 UUID、body 不合法、`include` 含未知欄位、開關以自己為上游、連結會形成環、成員的角色或 email 無效，或更新 `attributes` 時沒帶 `attributes_version` |
 | `401` | 缺少或無效的身份，或匿名呼叫須帶身份的路由 |
 | `404` | 資源不存在，或呼叫者的角色不允許該操作 |
-| `409` | 連結或成員已存在、擁有者離開時沒有編輯者可接手，或要移動的空間或開關已不在 `from_display_order` |
+| `409` | 連結或成員已存在、擁有者離開時沒有編輯者可接手、要移動的空間或開關已不在 `from_display_order`，或 `attributes_version` 已過期 |
 | `413` | 背景圖超過 10 MB |
 | `415` | 背景圖不是 PNG、JPEG、WebP 或 GIF |
 | `501` | 在 SQLite 後端使用成員管理 |
@@ -76,6 +76,9 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
 
 - 建立時省略 `attributes` 會存成 `{}`
 - 更新時省略 `attributes` 會保留原值，有帶則整個取代
+- `attributes_version` 從 1 開始，每次更新 `attributes` 加 1
+- 更新 `attributes` 需帶目前的 `attributes_version`：過期回 `409`，未帶回 `400`
+- SQLite 一律回 `0`，也不檢查
 
 ### 角色
 
@@ -94,7 +97,17 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
 
 ### 巢狀參照
 
-巢狀的 `space_group`、`space` 與 `switch_panel` 為只帶 `id` 的參照。供電鏈例外，其中每個開關的 `switch_panel` 是完整的
+巢狀的 `space_group`、`space` 與 `switch_panel` 為帶 `id` 與 revision 的參照。供電鏈例外，其中每個開關的 `switch_panel` 是完整的
+
+| 參照 | Revision 對象 |
+| :--- | :--- |
+| `space_group` | `spaces_revision`：其下的空間 |
+| 開關面板中的 `space` | `switch_panels_revision`：其下的開關面板 |
+| 裝置中的 `space` | `devices_revision`：其下的裝置 |
+| `switch_panel` | `switches_revision`：其下的開關 |
+
+- 其下項目新增、刪除、移動、改名或改位置時加 1；`attributes` 的更新不影響，由 `attributes_version` 追蹤
+- SQLite 一律回 `0`
 
 ## Meta
 
@@ -330,7 +343,8 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -362,7 +376,8 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
     "display_order": 8,
     "background_image_updated_at": 0,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -379,7 +394,8 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
     "display_order": 8,
     "background_image_updated_at": 1793011395389,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -415,7 +431,8 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -452,7 +469,8 @@ GET /api/spaces/019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3?include=id,name
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -490,7 +508,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
     "display_order": 8,
     "background_image_updated_at": 1793011395389,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -515,8 +534,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "icon": "default:distribution_board",
         "switch_capacity": 16
       },
+      "attributes_version": 2,
       "space": {
-        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+        "switch_panels_revision": 3
       },
       "position": {
         "x": 82,
@@ -567,8 +588,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
       "icon": "default:distribution_board",
       "switch_capacity": 16
     },
+    "attributes_version": 2,
     "space": {
-      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+      "switch_panels_revision": 3
     },
     "position": {
       "x": 82,
@@ -587,7 +610,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
   "attributes": {
     "icon": "default:distribution_board",
     "switch_capacity": 16
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -595,6 +619,7 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
 | :--- | :--- |
 | `name` | 選填，1–255 字元 |
 | `attributes` | 選填，整個取代原值 |
+| `attributes_version` | 有帶 `attributes` 時必填，填入目前的 `attributes_version` |
 
 回傳開關面板
 
@@ -645,8 +670,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -685,8 +712,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
     "attributes": {
       "max_current": 100
     },
+    "attributes_version": 2,
     "switch_panel": {
-      "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+      "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+      "switches_revision": 5
     }
   }
 }
@@ -699,7 +728,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
   "name": "UPS-5 Input",
   "attributes": {
     "max_current": 100
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -707,6 +737,7 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
 | :--- | :--- |
 | `name` | 選填，1–255 字元 |
 | `attributes` | 選填，整個取代原值 |
+| `attributes_version` | 有帶 `attributes` 時必填，填入目前的 `attributes_version` |
 
 回傳開關
 
@@ -732,8 +763,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -776,8 +809,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -803,14 +838,17 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
       "attributes": {
         "max_current": 100
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       },
       "link": {
         "attributes": {
           "wire_size": 150,
           "wire_length": 1
-        }
+        },
+        "attributes_version": 2
       }
     }
   ]
@@ -847,7 +885,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
     "attributes": {
       "wire_size": 150,
       "wire_length": 1
-    }
+    },
+    "attributes_version": 2
   }
 }
 ```
@@ -859,13 +898,15 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
   "attributes": {
     "wire_size": 150,
     "wire_length": 1
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
 | 欄位 | 規則 |
 | :--- | :--- |
 | `attributes` | 必填，整個取代原值 |
+| `attributes_version` | 必填，填入目前的 `attributes_version` |
 
 回傳連結，格式同 `POST /api/switches/{switchId}/upstreams`
 
@@ -895,8 +936,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "rated_voltage": 220,
         "power_factor": 0.95
       },
+      "attributes_version": 2,
       "space": {
-        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+        "devices_revision": 6
       },
       "position": {
         "x": -583,
@@ -947,8 +990,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
       "rated_power": 4000,
       "rated_voltage": 220
     },
+    "attributes_version": 2,
     "space": {
-      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+      "devices_revision": 6
     },
     "position": {
       "x": -583,
@@ -972,7 +1017,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
   "attributes": {
     "rated_power": 4000,
     "rated_voltage": 220
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -981,6 +1027,7 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
 | `name` | 選填，1–255 字元 |
 | `position` | 選填 |
 | `attributes` | 選填，整個取代原值 |
+| `attributes_version` | 有帶 `attributes` 時必填，填入目前的 `attributes_version` |
 
 回傳裝置
 
@@ -1028,14 +1075,17 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
       "attributes": {
         "max_current": 32
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b40-0bf1-7b12-89b0-a3f22d43ab2c"
+        "id": "019a2b40-0bf1-7b12-89b0-a3f22d43ab2c",
+        "switches_revision": 5
       },
       "link": {
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     }
   ]
@@ -1071,7 +1121,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
     "attributes": {
       "wire_size": 5.5,
       "wire_length": 17.3
-    }
+    },
+    "attributes_version": 2
   }
 }
 ```
@@ -1083,13 +1134,15 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
   "attributes": {
     "wire_size": 5.5,
     "wire_length": 17.3
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
 | 欄位 | 規則 |
 | :--- | :--- |
 | `attributes` | 必填，整個取代原值 |
+| `attributes_version` | 必填，填入目前的 `attributes_version` |
 
 回傳連結，格式同 `POST /api/devices/{deviceId}/switches`
 
@@ -1129,14 +1182,17 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "max_current": 100
         },
+        "attributes_version": 2,
         "switch_panel": {
           "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
           "name": "DB-5F",
           "attributes": {
             "switch_capacity": 16
           },
+          "attributes_version": 2,
           "space": {
-            "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+            "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+            "switch_panels_revision": 3
           },
           "position": {
             "x": 82,
@@ -1153,7 +1209,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "wire_size": 22,
           "wire_length": 14.7
-        }
+        },
+        "attributes_version": 2
       }
     ],
     "devices": [
@@ -1163,8 +1220,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "rated_power": 4000
         },
+        "attributes_version": 2,
         "space": {
-          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+          "devices_revision": 6
         },
         "position": {
           "x": -583,
@@ -1180,7 +1239,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     ]
   }
@@ -1203,14 +1263,17 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "max_current": 2500
         },
+        "attributes_version": 2,
         "switch_panel": {
           "id": "019a2b3e-d69b-7630-b97c-400000f18c97",
           "name": "MSB",
           "attributes": {
             "switch_capacity": 16
           },
+          "attributes_version": 2,
           "space": {
-            "id": "019a2b3e-1d01-73b6-9f41-fbecf7302d57"
+            "id": "019a2b3e-1d01-73b6-9f41-fbecf7302d57",
+            "switch_panels_revision": 3
           },
           "position": {
             "x": -190,
@@ -1227,7 +1290,8 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "wire_size": 150,
           "wire_length": 1
-        }
+        },
+        "attributes_version": 2
       }
     ],
     "devices": [
@@ -1237,8 +1301,10 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "rated_power": 4000
         },
+        "attributes_version": 2,
         "space": {
-          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+          "devices_revision": 6
         },
         "position": {
           "x": -583,
@@ -1254,9 +1320,45 @@ curl -X PUT -F image=@5f.png http://localhost:8080/api/spaces/019a2b3e-b7ac-761e
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     ]
   }
 }
 ```
+
+## 即時事件
+
+### `GET /api/space-groups/{spaceGroupId}/events`
+
+以 [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) 推送空間群組的變更。成員可用，公開的空間群組任何人可用
+
+```text
+data: {"type":"switch.updated","id":"019a2b52-4aea-7072-b438-e2b9a519e640","data":{"id":"019a2b52-4aea-7072-b438-e2b9a519e640","name":"UPS-5 Input","display_order":7,"attributes":{"max_current":100},"attributes_version":2,"switch_panel":{"id":"019a2b3f-ed02-77fa-80cb-3ac593bac529","switches_revision":5}}}
+
+: keep-alive
+```
+
+- 每個事件為一行 `data:`，內容為 `{ "type", "id", "data" }`；每 30 秒送一次 `: keep-alive`
+- `X-Events-Expires-At`（RFC 3339）為 server 關閉 stream 的時間：identity 到期或滿一小時，取較早者
+  - 在此之前開新 stream，開好後再關閉舊的
+- 斷線期間的事件不會補送，重連後需重新讀取資料
+- 多個 instance 時需設定 `REDIS_URL`，見[設定](../README.zh-TW.md#設定)
+
+| `type` | `id` | `data` |
+| :--- | :--- | :--- |
+| `space_group.updated` | 空間群組 | 該空間群組 |
+| `space_group.deleted` | 空間群組 | 無 |
+| `space.created`、`space.updated` | 空間 | 該空間 |
+| `space.moved`、`space.deleted` | 空間 | 空間群組的所有空間，依 `display_order` 排序 |
+| `switch_panel.created`、`switch_panel.updated` | 開關面板 | 該開關面板 |
+| `switch_panel.deleted` | 開關面板 | 空間中剩餘的開關面板 |
+| `switch.created`、`switch.updated` | 開關 | 該開關 |
+| `switch.moved`、`switch.deleted` | 開關 | 開關面板的所有開關，依 `display_order` 排序 |
+| `switch_upstream.created`、`switch_upstream.updated`、`switch_upstream.deleted` | 下游開關 | 連結：`upstream_switch_id`、`downstream_switch_id`、`attributes`、`attributes_version` |
+| `device.created`、`device.updated` | 裝置 | 該裝置 |
+| `device.deleted` | 裝置 | 空間中剩餘的裝置 |
+| `device_switch.created`、`device_switch.updated`、`device_switch.deleted` | 裝置 | 連結：`device_id`、`switch_id`、`attributes`、`attributes_version` |
+
+- 已刪除的連結帶 `attributes: null` 與 `attributes_version: 0`

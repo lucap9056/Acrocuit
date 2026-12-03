@@ -33,10 +33,10 @@ Failure:
 
 | Status | When |
 | :--- | :--- |
-| `400` | A path ID that is not a UUID, invalid body, an unknown `include` column, a switch fed by itself, a link that would form a cycle, or an invalid member role or email |
+| `400` | A path ID that is not a UUID, invalid body, an unknown `include` column, a switch fed by itself, a link that would form a cycle, an invalid member role or email, or `attributes` updated without `attributes_version` |
 | `401` | Missing or invalid identity, or an anonymous request to a route that needs one |
 | `404` | The resource does not exist, or the caller's role does not allow the action |
-| `409` | The link or member already exists, the owner leaves with no editor to take over, or the space or switch to move is no longer at `from_display_order` |
+| `409` | The link or member already exists, the owner leaves with no editor to take over, the space or switch to move is no longer at `from_display_order`, or `attributes_version` is stale |
 | `413` | Background image over 10 MB |
 | `415` | Background image is not PNG, JPEG, WebP or GIF |
 | `501` | Member management on the SQLite backend |
@@ -76,6 +76,9 @@ Switch panels, switches, devices and links carry `attributes`, a JSON object of 
 
 - On create, an omitted `attributes` becomes `{}`
 - On update, an omitted `attributes` keeps the current value; a given one replaces it entirely
+- `attributes_version` starts at 1 and goes up by 1 on each `attributes` update
+- Updating `attributes` needs the current `attributes_version`: stale fails with `409`, missing with `400`
+- SQLite always returns `0` and does not check it
 
 ### Roles
 
@@ -94,7 +97,17 @@ Each space group grants every member one role:
 
 ### Nested references
 
-Nested `space_group`, `space` and `switch_panel` objects are references holding only `id`. Power chains are the exception: each switch's `switch_panel` is complete.
+Nested `space_group`, `space` and `switch_panel` objects are references holding `id` and a revision. Power chains are the exception: each switch's `switch_panel` is complete.
+
+| Reference | Revision of |
+| :--- | :--- |
+| `space_group` | `spaces_revision`: its spaces |
+| `space` in a switch panel | `switch_panels_revision`: its switch panels |
+| `space` in a device | `devices_revision`: its devices |
+| `switch_panel` | `switches_revision`: its switches |
+
+- A revision goes up by 1 when an item under it is created, deleted, moved, renamed or repositioned; `attributes` updates leave it, as `attributes_version` covers them
+- SQLite always returns `0`
 
 ## Meta
 
@@ -330,7 +343,8 @@ Ordered by `display_order`.
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -362,7 +376,8 @@ Adds a space at the end of the order.
     "display_order": 8,
     "background_image_updated_at": 0,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -379,7 +394,8 @@ Adds a space at the end of the order.
     "display_order": 8,
     "background_image_updated_at": 1793011395389,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -415,7 +431,8 @@ Returns the remaining spaces in the space group, ordered by `display_order`.
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -452,7 +469,8 @@ Returns every space in the space group, ordered by `display_order`.
       "display_order": 1,
       "background_image_updated_at": 1793011394640,
       "space_group": {
-        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+        "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+        "spaces_revision": 4
       }
     }
   ]
@@ -490,7 +508,8 @@ Returns the space with the new `background_image_updated_at`.
     "display_order": 8,
     "background_image_updated_at": 1793011395389,
     "space_group": {
-      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f"
+      "id": "019a2b3c-a9cd-77aa-aa3f-c0799f042a8f",
+      "spaces_revision": 4
     }
   }
 }
@@ -515,8 +534,10 @@ Returns the space with `background_image_updated_at` set to `0`.
         "icon": "default:distribution_board",
         "switch_capacity": 16
       },
+      "attributes_version": 2,
       "space": {
-        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+        "switch_panels_revision": 3
       },
       "position": {
         "x": 82,
@@ -567,8 +588,10 @@ Returns the switch panel, as in `GET /api/switch-panels/{switchPanelId}`.
       "icon": "default:distribution_board",
       "switch_capacity": 16
     },
+    "attributes_version": 2,
     "space": {
-      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+      "switch_panels_revision": 3
     },
     "position": {
       "x": 82,
@@ -587,7 +610,8 @@ Returns the switch panel, as in `GET /api/switch-panels/{switchPanelId}`.
   "attributes": {
     "icon": "default:distribution_board",
     "switch_capacity": 16
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -595,6 +619,7 @@ Returns the switch panel, as in `GET /api/switch-panels/{switchPanelId}`.
 | :--- | :--- |
 | `name` | Optional, 1–255 characters |
 | `attributes` | Optional, replaces the current value |
+| `attributes_version` | Required with `attributes`, the current `attributes_version` |
 
 Returns the switch panel.
 
@@ -645,8 +670,10 @@ Ordered by `display_order`.
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -685,8 +712,10 @@ Returns the switch, as in `GET /api/switches/{switchId}`.
     "attributes": {
       "max_current": 100
     },
+    "attributes_version": 2,
     "switch_panel": {
-      "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+      "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+      "switches_revision": 5
     }
   }
 }
@@ -699,7 +728,8 @@ Returns the switch, as in `GET /api/switches/{switchId}`.
   "name": "UPS-5 Input",
   "attributes": {
     "max_current": 100
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -707,6 +737,7 @@ Returns the switch, as in `GET /api/switches/{switchId}`.
 | :--- | :--- |
 | `name` | Optional, 1–255 characters |
 | `attributes` | Optional, replaces the current value |
+| `attributes_version` | Required with `attributes`, the current `attributes_version` |
 
 Returns the switch.
 
@@ -732,8 +763,10 @@ Returns the remaining switches in the switch panel, ordered by `display_order`.
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -776,8 +809,10 @@ Returns every switch in the switch panel, ordered by `display_order`.
         "phase": "three",
         "poles": 3
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       }
     }
   ]
@@ -803,14 +838,17 @@ The switches that feed this switch, each with the link's attributes.
       "attributes": {
         "max_current": 100
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529"
+        "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
+        "switches_revision": 5
       },
       "link": {
         "attributes": {
           "wire_size": 150,
           "wire_length": 1
-        }
+        },
+        "attributes_version": 2
       }
     }
   ]
@@ -847,7 +885,8 @@ The switches that feed this switch, each with the link's attributes.
     "attributes": {
       "wire_size": 150,
       "wire_length": 1
-    }
+    },
+    "attributes_version": 2
   }
 }
 ```
@@ -859,13 +898,15 @@ The switches that feed this switch, each with the link's attributes.
   "attributes": {
     "wire_size": 150,
     "wire_length": 1
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
 | Field | Rule |
 | :--- | :--- |
 | `attributes` | Required, replaces the current value |
+| `attributes_version` | Required, the current `attributes_version` |
 
 Returns the link, as in `POST /api/switches/{switchId}/upstreams`.
 
@@ -895,8 +936,10 @@ Returns the link, as in `POST /api/switches/{switchId}/upstreams`.
         "rated_voltage": 220,
         "power_factor": 0.95
       },
+      "attributes_version": 2,
       "space": {
-        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+        "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+        "devices_revision": 6
       },
       "position": {
         "x": -583,
@@ -947,8 +990,10 @@ Returns the device, as in `GET /api/devices/{deviceId}`.
       "rated_power": 4000,
       "rated_voltage": 220
     },
+    "attributes_version": 2,
     "space": {
-      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+      "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+      "devices_revision": 6
     },
     "position": {
       "x": -583,
@@ -972,7 +1017,8 @@ Returns the device, as in `GET /api/devices/{deviceId}`.
   "attributes": {
     "rated_power": 4000,
     "rated_voltage": 220
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
@@ -981,6 +1027,7 @@ Returns the device, as in `GET /api/devices/{deviceId}`.
 | `name` | Optional, 1–255 characters |
 | `position` | Optional |
 | `attributes` | Optional, replaces the current value |
+| `attributes_version` | Required with `attributes`, the current `attributes_version` |
 
 Returns the device.
 
@@ -1028,14 +1075,17 @@ The switches that feed this device, each with the link's attributes.
       "attributes": {
         "max_current": 32
       },
+      "attributes_version": 2,
       "switch_panel": {
-        "id": "019a2b40-0bf1-7b12-89b0-a3f22d43ab2c"
+        "id": "019a2b40-0bf1-7b12-89b0-a3f22d43ab2c",
+        "switches_revision": 5
       },
       "link": {
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     }
   ]
@@ -1071,7 +1121,8 @@ The switches that feed this device, each with the link's attributes.
     "attributes": {
       "wire_size": 5.5,
       "wire_length": 17.3
-    }
+    },
+    "attributes_version": 2
   }
 }
 ```
@@ -1083,13 +1134,15 @@ The switches that feed this device, each with the link's attributes.
   "attributes": {
     "wire_size": 5.5,
     "wire_length": 17.3
-  }
+  },
+  "attributes_version": 2
 }
 ```
 
 | Field | Rule |
 | :--- | :--- |
 | `attributes` | Required, replaces the current value |
+| `attributes_version` | Required, the current `attributes_version` |
 
 Returns the link, as in `POST /api/devices/{deviceId}/switches`.
 
@@ -1129,14 +1182,17 @@ The switch, every switch it feeds directly or indirectly, and the devices hangin
         "attributes": {
           "max_current": 100
         },
+        "attributes_version": 2,
         "switch_panel": {
           "id": "019a2b3f-ed02-77fa-80cb-3ac593bac529",
           "name": "DB-5F",
           "attributes": {
             "switch_capacity": 16
           },
+          "attributes_version": 2,
           "space": {
-            "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+            "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+            "switch_panels_revision": 3
           },
           "position": {
             "x": 82,
@@ -1153,7 +1209,8 @@ The switch, every switch it feeds directly or indirectly, and the devices hangin
         "attributes": {
           "wire_size": 22,
           "wire_length": 14.7
-        }
+        },
+        "attributes_version": 2
       }
     ],
     "devices": [
@@ -1163,8 +1220,10 @@ The switch, every switch it feeds directly or indirectly, and the devices hangin
         "attributes": {
           "rated_power": 4000
         },
+        "attributes_version": 2,
         "space": {
-          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+          "devices_revision": 6
         },
         "position": {
           "x": -583,
@@ -1180,7 +1239,8 @@ The switch, every switch it feeds directly or indirectly, and the devices hangin
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     ]
   }
@@ -1203,14 +1263,17 @@ The device, the switches it hangs off, and every switch feeding those directly o
         "attributes": {
           "max_current": 2500
         },
+        "attributes_version": 2,
         "switch_panel": {
           "id": "019a2b3e-d69b-7630-b97c-400000f18c97",
           "name": "MSB",
           "attributes": {
             "switch_capacity": 16
           },
+          "attributes_version": 2,
           "space": {
-            "id": "019a2b3e-1d01-73b6-9f41-fbecf7302d57"
+            "id": "019a2b3e-1d01-73b6-9f41-fbecf7302d57",
+            "switch_panels_revision": 3
           },
           "position": {
             "x": -190,
@@ -1227,7 +1290,8 @@ The device, the switches it hangs off, and every switch feeding those directly o
         "attributes": {
           "wire_size": 150,
           "wire_length": 1
-        }
+        },
+        "attributes_version": 2
       }
     ],
     "devices": [
@@ -1237,8 +1301,10 @@ The device, the switches it hangs off, and every switch feeding those directly o
         "attributes": {
           "rated_power": 4000
         },
+        "attributes_version": 2,
         "space": {
-          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3"
+          "id": "019a2b3e-b7ac-761e-be1b-1c7a58fd6ec3",
+          "devices_revision": 6
         },
         "position": {
           "x": -583,
@@ -1254,9 +1320,45 @@ The device, the switches it hangs off, and every switch feeding those directly o
         "attributes": {
           "wire_size": 5.5,
           "wire_length": 17.3
-        }
+        },
+        "attributes_version": 2
       }
     ]
   }
 }
 ```
+
+## Realtime Events
+
+### `GET /api/space-groups/{spaceGroupId}/events`
+
+Streams changes to the space group as [server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html). Members, and anyone when the space group is public.
+
+```text
+data: {"type":"switch.updated","id":"019a2b52-4aea-7072-b438-e2b9a519e640","data":{"id":"019a2b52-4aea-7072-b438-e2b9a519e640","name":"UPS-5 Input","display_order":7,"attributes":{"max_current":100},"attributes_version":2,"switch_panel":{"id":"019a2b3f-ed02-77fa-80cb-3ac593bac529","switches_revision":5}}}
+
+: keep-alive
+```
+
+- Each event is one `data:` line holding `{ "type", "id", "data" }`; `: keep-alive` comes every 30 seconds
+- `X-Events-Expires-At` (RFC 3339) tells when the server closes the stream: when the identity expires, or after one hour, whichever comes first
+  - Open a new stream before then, and close the old one once the new one is open
+- Events missed while disconnected are not replayed; read the data again after reconnecting
+- Across several instances, set `REDIS_URL`; see [Configuration](../README.md#configuration)
+
+| `type` | `id` | `data` |
+| :--- | :--- | :--- |
+| `space_group.updated` | Space group | The space group |
+| `space_group.deleted` | Space group | None |
+| `space.created`, `space.updated` | Space | The space |
+| `space.moved`, `space.deleted` | Space | The space group's spaces, ordered by `display_order` |
+| `switch_panel.created`, `switch_panel.updated` | Switch panel | The switch panel |
+| `switch_panel.deleted` | Switch panel | The space's remaining switch panels |
+| `switch.created`, `switch.updated` | Switch | The switch |
+| `switch.moved`, `switch.deleted` | Switch | The switch panel's switches, ordered by `display_order` |
+| `switch_upstream.created`, `switch_upstream.updated`, `switch_upstream.deleted` | Downstream switch | The link: `upstream_switch_id`, `downstream_switch_id`, `attributes`, `attributes_version` |
+| `device.created`, `device.updated` | Device | The device |
+| `device.deleted` | Device | The space's remaining devices |
+| `device_switch.created`, `device_switch.updated`, `device_switch.deleted` | Device | The link: `device_id`, `switch_id`, `attributes`, `attributes_version` |
+
+- A deleted link carries `attributes: null` and `attributes_version: 0`

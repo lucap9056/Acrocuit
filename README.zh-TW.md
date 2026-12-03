@@ -137,6 +137,7 @@ go run ./cmd/acrocuit
 | `LOG_LEVEL` | `info` |
 | `LOG_STD_FORMAT` / `LOG_FILE_FORMAT` | console（可選 `json`） |
 | `LOG_FILE_PATH` | 停用 |
+| `REDIS_URL` | 未設定時即時事件只在單一 instance 內傳遞；設為 `redis://...` 可跨 instance 共用 |
 
 ### 身份驗證
 

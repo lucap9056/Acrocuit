@@ -137,6 +137,7 @@ go run ./cmd/acrocuit
 | `LOG_LEVEL` | `info` |
 | `LOG_STD_FORMAT` / `LOG_FILE_FORMAT` | console (`json` optional) |
 | `LOG_FILE_PATH` | disabled |
+| `REDIS_URL` | unset: realtime events stay within a single instance; set `redis://...` to share them across instances |
 
 ### Authentication
 
