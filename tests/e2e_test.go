@@ -20,6 +20,7 @@ func TestE2E(t *testing.T) {
 		{"MoveRejectsStaleDisplayOrder", testMoveRejectsStaleDisplayOrder},
 		{"UpdateRejectsStaleAttributesVersion", testUpdateRejectsStaleAttributesVersion},
 		{"StreamEvents", testStreamEvents},
+		{"StreamEventsClosesWhenIdentityExpires", testStreamEventsClosesWhenIdentityExpires},
 	} {
 		t.Run(step.name, func(t *testing.T) {
 			step.run(t, c.with(t), b)

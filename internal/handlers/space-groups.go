@@ -6,6 +6,7 @@ import (
 	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"acrocuit/schema"
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -19,6 +20,7 @@ type spaceGroupsController struct {
 
 const (
 	eventsKeepAliveInterval = 30 * time.Second
+	eventsMaxLifetime       = time.Hour
 
 	paramSpaceGroupID = "spaceGroupId"
 	routeSpaceGroupID = ":" + paramSpaceGroupID
@@ -210,6 +212,13 @@ func (ctr *spaceGroupsController) StreamEvents(c *gin.Context) {
 	keepAlive := time.NewTicker(eventsKeepAliveInterval)
 	defer keepAlive.Stop()
 
+	ctx, cancel := context.WithTimeout(c.Request.Context(), eventsMaxLifetime)
+	defer cancel()
+	if expiresAt, ok := auth.ExpiresAt(c); ok {
+		ctx, cancel = context.WithDeadline(ctx, expiresAt)
+		defer cancel()
+	}
+
 	for {
 		select {
 		case payload, open := <-events:
@@ -219,7 +228,7 @@ func (ctr *spaceGroupsController) StreamEvents(c *gin.Context) {
 			fmt.Fprintf(c.Writer, "data: %s\n\n", payload)
 		case <-keepAlive.C:
 			fmt.Fprint(c.Writer, ": keep-alive\n\n")
-		case <-c.Request.Context().Done():
+		case <-ctx.Done():
 			return
 		}
 		c.Writer.Flush()

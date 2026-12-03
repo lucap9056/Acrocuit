@@ -4,9 +4,11 @@ import (
 	"acrocuit/internal/realtime"
 	"bufio"
 	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,4 +46,29 @@ func testStreamEvents(t *testing.T, c *client, _ *building) {
 	missingPath := "/space-groups/01a2352a-0000-7000-8000-000000000000/events"
 	req = newRequest(t, http.MethodGet, missingPath, nil)
 	assert.Equal(t, http.StatusNotFound, c.Send(req, nil), "stream a missing space group")
+}
+
+func testStreamEventsClosesWhenIdentityExpires(t *testing.T, c *client, _ *building) {
+	if identitySecret == "" {
+		t.Skip("identity tokens are not signed")
+	}
+
+	spaceGroupPath := newSpaceGroup(t, c)
+
+	lifetime := 2 * time.Second
+	shortLived := c.with(t)
+	shortLived.identityToken = signIdentityToken(t, lifetime)
+
+	openedAt := time.Now()
+	req := newRequest(t, http.MethodGet, spaceGroupPath+"/events", nil)
+	res := shortLived.open(req)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode, "open event stream")
+
+	_, err := io.Copy(io.Discard, res.Body)
+	require.NoError(t, err, "stream ends without error")
+
+	elapsed := time.Since(openedAt)
+	deadline := lifetime + time.Second
+	assert.Less(t, elapsed, deadline, "stream closes when the identity expires")
 }

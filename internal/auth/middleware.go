@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -20,6 +21,7 @@ const (
 
 	identityTokenType   = "identity+jwt"
 	contextUserEmailKey = "userEmail"
+	contextExpiresAtKey = "expiresAt"
 )
 
 var errInvalidIdentity = errors.New("auth: invalid identity token")
@@ -75,13 +77,14 @@ func requireIdentityToken(identitySecret string) (gin.HandlerFunc, error) {
 			return
 		}
 
-		email, err := parseIdentity(parser, secret, token)
+		claims, err := parseIdentity(parser, secret, token)
 		if err != nil {
 			response.AbortError(c, http.StatusUnauthorized, "Missing or invalid identity.")
 			return
 		}
 
-		c.Set(contextUserEmailKey, email)
+		c.Set(contextUserEmailKey, claims.Subject)
+		c.Set(contextExpiresAtKey, claims.ExpiresAt.Time)
 		c.Next()
 	}, nil
 }
@@ -91,7 +94,7 @@ func allowAnonymous(c *gin.Context) {
 	c.Next()
 }
 
-func parseIdentity(parser *jwt.Parser, secret []byte, token string) (string, error) {
+func parseIdentity(parser *jwt.Parser, secret []byte, token string) (*jwt.RegisteredClaims, error) {
 	var claims jwt.RegisteredClaims
 	_, err := parser.ParseWithClaims(token, &claims, func(t *jwt.Token) (any, error) {
 		if t.Header["typ"] != identityTokenType {
@@ -100,18 +103,24 @@ func parseIdentity(parser *jwt.Parser, secret []byte, token string) (string, err
 		return secret, nil
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
 	if claims.Subject == "" {
-		return "", errInvalidIdentity
+		return nil, errInvalidIdentity
 	}
 
-	return claims.Subject, nil
+	return &claims, nil
 }
 
 func UserEmail(c *gin.Context) string {
 	email, _ := c.Get(contextUserEmailKey)
 	s, _ := email.(string)
 	return s
+}
+
+func ExpiresAt(c *gin.Context) (time.Time, bool) {
+	value, _ := c.Get(contextExpiresAtKey)
+	expiresAt, ok := value.(time.Time)
+	return expiresAt, ok
 }

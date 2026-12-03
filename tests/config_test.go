@@ -37,9 +37,16 @@ func identityToken(t *testing.T) string {
 		return ""
 	}
 
+	return signIdentityToken(t, time.Hour)
+}
+
+func signIdentityToken(t *testing.T, lifetime time.Duration) string {
+	t.Helper()
+
+	expiresAt := time.Now().Add(lifetime)
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		Subject:   userEmail,
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		ExpiresAt: jwt.NewNumericDate(expiresAt),
 	})
 	token.Header["typ"] = identityTokenType
 	signed, err := token.SignedString([]byte(identitySecret))
