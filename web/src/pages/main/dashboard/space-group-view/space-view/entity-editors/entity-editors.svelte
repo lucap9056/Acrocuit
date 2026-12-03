@@ -12,7 +12,7 @@
     SwitchPanel,
     SwitchPanelId,
   } from "@/api";
-  import api from "@/api";
+  import api, { ApiError } from "@/api";
   import { routeDialog } from "@/components/dialog/route-dialog";
   import load from "@/components/loading-bar";
   import {
@@ -70,6 +70,8 @@
   let editingDevice = $state<Placed<Device>>();
   let editingSwitchPanel = $state<Placed<SwitchPanel>>();
   let editingSwitch = $state<Switch>();
+  let deviceAttributesDraft = $state<Attributes>();
+  let switchPanelAttributesDraft = $state<Attributes>();
 
   const placed = <T extends { space: Ref<SpaceId> | null }>(
     target: T | undefined,
@@ -113,6 +115,14 @@
     });
   };
 
+  const clearDeviceAttributesDraft = () => {
+    deviceAttributesDraft = undefined;
+  };
+
+  const clearSwitchPanelAttributesDraft = () => {
+    switchPanelAttributesDraft = undefined;
+  };
+
   const onrenamedevice = (device: Placed<Device>, name: string) =>
     withLoading(
       t("loading.renameDevice"),
@@ -128,9 +138,22 @@
     withLoading(
       t("loading.updateDeviceAttributes"),
       setDeviceAttributes(session, device, attributes),
-    ).then((devices) => {
-      editingDevice = placed(devices.find(({ id }) => id === device.id));
-    });
+    ).then(
+      (devices) => {
+        deviceAttributesDraft = undefined;
+        editingDevice = placed(devices.find(({ id }) => id === device.id));
+      },
+      (err) => {
+        if (!(err instanceof ApiError && err.status === 409)) {
+          throw err;
+        }
+        return fetchDevices(session, device.space.id).then((devices) => {
+          deviceAttributesDraft = attributes;
+          editingDevice = placed(devices.find(({ id }) => id === device.id));
+          throw err;
+        });
+      },
+    );
 
   const onrenameswitchpanel = (panel: Placed<SwitchPanel>, name: string) =>
     withLoading(
@@ -147,9 +170,22 @@
     withLoading(
       t("loading.updateSwitchPanelAttributes"),
       setSwitchPanelAttributes(session, panel, attributes),
-    ).then((panels) => {
-      editingSwitchPanel = placed(panels.find(({ id }) => id === panel.id));
-    });
+    ).then(
+      (panels) => {
+        switchPanelAttributesDraft = undefined;
+        editingSwitchPanel = placed(panels.find(({ id }) => id === panel.id));
+      },
+      (err) => {
+        if (!(err instanceof ApiError && err.status === 409)) {
+          throw err;
+        }
+        return fetchSwitchPanels(session, panel.space.id).then((panels) => {
+          switchPanelAttributesDraft = attributes;
+          editingSwitchPanel = placed(panels.find(({ id }) => id === panel.id));
+          throw err;
+        });
+      },
+    );
 
   const oneditswitch = (sw: Switch) => {
     const switchPanelId = sw.switch_panel?.id ?? editingSwitchPanel?.id;
@@ -243,6 +279,7 @@
           return undefined;
         }
         editingDevice = device;
+        deviceAttributesDraft = undefined;
         opened.addEventListener("abort", notifyClose, { once: true });
         return {
           content: deviceEditor,
@@ -277,6 +314,7 @@
           return undefined;
         }
         editingSwitchPanel = switchPanel;
+        switchPanelAttributesDraft = undefined;
         opened.addEventListener("abort", notifyClose, { once: true });
         return { content: switchPanelEditor };
       },
@@ -329,6 +367,8 @@
       {session}
       {switchPanel}
       {editable}
+      attributesDraft={switchPanelAttributesDraft}
+      onattributesdraftclear={clearSwitchPanelAttributesDraft}
       onrename={(name) => onrenameswitchpanel(switchPanel, name)}
       onsaveattributes={(attributes) =>
         onsaveswitchpanelattributes(switchPanel, attributes)}
@@ -368,6 +408,8 @@
       {spaceGroup}
       spaceId={device.space.id}
       {device}
+      attributesDraft={deviceAttributesDraft}
+      onattributesdraftclear={clearDeviceAttributesDraft}
       onrename={(name) => onrenamedevice(device, name)}
       onsaveattributes={(attributes) =>
         onsavedeviceattributes(device, attributes)}

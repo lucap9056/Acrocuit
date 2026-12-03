@@ -119,6 +119,15 @@
     "edit": "Edit attributes",
     "view": "View attributes",
     "revert": "Revert",
+    "changed": "Someone else changed these attributes. Your edits are kept; saving again overwrites the latest values.",
+    "conflict": {
+      "title": "Resolve attribute conflict",
+      "hint": "Choose the fields to overwrite.",
+      "current": "Current",
+      "editing": "Editing",
+      "overwrite": "Overwrite",
+      "apply": "Apply and save"
+    },
     "custom": "Custom fields",
     "addCustom": "Add field",
     "key": "Key",

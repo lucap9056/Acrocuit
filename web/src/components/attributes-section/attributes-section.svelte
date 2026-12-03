@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Attributes } from "@/api";
+  import { resolveAttributesConflict } from "@/components/attributes-conflict-dialog/attributes-conflict-dialog.svelte";
   import AttributesForm from "@/components/attributes-form/attributes-form.svelte";
   import CollapsibleSection from "@/components/collapsible-section/collapsible-section.svelte";
   import {
@@ -10,20 +11,38 @@
     toAttributesForm,
   } from "@/lib/attributes";
   import { t } from "@/lib/i18n";
+  import { onMount } from "@/lib/lifecycle";
   import styles from "./attributes-section.module.css";
 
   interface Props {
     fields: readonly AttributeField[];
     attributes: Attributes | null;
+    draft?: Attributes;
     readonly?: boolean;
+    open?: boolean;
+    ondraftclear?: () => void;
     onsave: (attributes: Attributes) => Promise<unknown>;
   }
 
-  const { fields, attributes, readonly = false, onsave }: Props = $props();
+  let {
+    fields,
+    attributes,
+    draft,
+    readonly = false,
+    open = $bindable(false),
+    ondraftclear,
+    onsave,
+  }: Props = $props();
 
-  let form = $state(untrack(() => toAttributesForm(fields, attributes)));
-  let saved = $state(untrack(() => JSON.stringify(form)));
-  let error = $state<string>();
+  const latest = untrack(() => toAttributesForm(fields, attributes));
+  const initial = untrack(() => draft ?? attributes);
+  const conflictMessage = untrack(() =>
+    draft === undefined ? undefined : t("attributes.changed"),
+  );
+
+  let form = $state(untrack(() => toAttributesForm(fields, initial)));
+  let saved = $state(JSON.stringify(latest));
+  let error = $state(conflictMessage);
   let isPending = $state(false);
 
   const isDirty = $derived(JSON.stringify(form) !== saved);
@@ -35,19 +54,14 @@
   const reset = () => {
     form = JSON.parse(saved);
     clearError();
+    ondraftclear?.();
   };
 
-  const save = () => {
-    const result = fromAttributesForm(fields, form);
-    if (!result.ok) {
-      error = describeAttributesIssue(result.issue);
-      return;
-    }
-
+  const submit = (nextAttributes: Attributes) => {
     isPending = true;
-    onsave(result.attributes)
+    onsave(nextAttributes)
       .then(() => {
-        form = toAttributesForm(fields, result.attributes);
+        form = toAttributesForm(fields, nextAttributes);
         saved = JSON.stringify(form);
       })
       .catch((err) => {
@@ -58,9 +72,38 @@
         isPending = false;
       });
   };
+
+  const save = () => {
+    const result = fromAttributesForm(fields, form);
+    if (!result.ok) {
+      error = describeAttributesIssue(result.issue);
+      return;
+    }
+
+    submit(result.attributes);
+  };
+
+  onMount((signal) => {
+    if (draft === undefined) {
+      return;
+    }
+
+    const edited = draft;
+    const latestText = JSON.stringify(attributes ?? {});
+    resolveAttributesConflict(fields, attributes, edited).then((merged) => {
+      if (!merged || signal.aborted) {
+        return;
+      }
+      if (JSON.stringify(merged) === latestText) {
+        reset();
+        return;
+      }
+      submit(merged);
+    });
+  });
 </script>
 
-<CollapsibleSection title={t("attributes.title")}>
+<CollapsibleSection title={t("attributes.title")} bind:open>
   <div class={styles.body}>
     <AttributesForm
       {fields}

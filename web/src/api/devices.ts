@@ -41,6 +41,7 @@ const updateDeviceAttributes = (
   auth: AuthSession,
   deviceId: DeviceId,
   attributes: Attributes,
+  attributesVersion: number,
 ) => {
   return auth
     .fetch(`${base}/${deviceId}`, {
@@ -48,7 +49,10 @@ const updateDeviceAttributes = (
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attributes }),
+      body: JSON.stringify({
+        attributes,
+        attributes_version: attributesVersion,
+      }),
     })
     .then(unwrapApiResponse<Device>);
 };
@@ -107,6 +111,7 @@ const updateDeviceSwitch = (
   deviceId: DeviceId,
   switchId: SwitchId,
   attributes: Attributes,
+  attributesVersion: number,
 ) => {
   return auth
     .fetch(`${base}/${deviceId}/switches/${switchId}`, {
@@ -114,7 +119,10 @@ const updateDeviceSwitch = (
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attributes }),
+      body: JSON.stringify({
+        attributes,
+        attributes_version: attributesVersion,
+      }),
     })
     .then(unwrapApiResponse<DeviceLink>);
 };

@@ -1,5 +1,5 @@
 import type { Attributes, AuthSession, SwitchId } from "@/api";
-import api from "@/api";
+import api, { ApiError } from "@/api";
 import { createListCache } from "@/lib/cache/list-cache";
 
 const cache = createListCache(api.switches.getSwitchUpstreams);
@@ -23,18 +23,35 @@ export const setSwitchUpstreamAttributes = (
   sw: SwitchId,
   upstream: SwitchId,
   attributes: Attributes,
-) =>
-  Promise.all([
-    cache.fetch(s, sw),
-    api.switches.updateSwitchUpstream(s, sw, upstream, attributes),
-  ]).then(([items, link]) =>
-    cache.set(
-      sw,
-      items.map((i) =>
-        i.id === upstream ? { ...i, link: { attributes: link.attributes } } : i,
-      ),
-    ),
+  attributesVersion: number,
+) => {
+  const cached = cache.fetch(s, sw);
+  const updated = api.switches.updateSwitchUpstream(
+    s,
+    sw,
+    upstream,
+    attributes,
+    attributesVersion,
   );
+
+  return Promise.all([cached, updated]).then(
+    ([items, { attributes, attributes_version }]) =>
+      cache.set(
+        sw,
+        items.map((i) =>
+          i.id === upstream
+            ? { ...i, link: { attributes, attributes_version } }
+            : i,
+        ),
+      ),
+    (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        cache.clear(sw);
+      }
+      throw err;
+    },
+  );
+};
 
 export const removeSwitchUpstream = (
   s: AuthSession,

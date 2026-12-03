@@ -3,13 +3,20 @@ import { empty, ok } from "@/lib/local-backend/response";
 import { include, json, type Router } from "@/lib/local-backend/router";
 import type { LocalBackend } from "@/lib/local-backend/storage/types";
 
-type SetSwitchBody = { name?: string; attributes?: Attributes };
+type SetSwitchBody = {
+  name?: string;
+  attributes?: Attributes;
+  attributes_version?: number;
+};
 type OrderBody = { display_order: number; from_display_order: number };
 type AddUpstreamBody = {
   upstream_switch_id: SwitchId;
   attributes?: Attributes;
 };
-type AttributesBody = { attributes: Attributes };
+type AttributesBody = {
+  attributes: Attributes;
+  attributes_version?: number;
+};
 
 const sw = "/api/switches/:switchId";
 const upstream = `${sw}/upstreams/:upstreamSwitchId`;
@@ -27,11 +34,16 @@ export const switchesHandlers = (
   );
 
   router.put(sw, ({ request, params }) => {
-    const { name, attributes } = json<SetSwitchBody>(request);
+    const {
+      name,
+      attributes,
+      attributes_version = 0,
+    } = json<SetSwitchBody>(request);
     return Switches.SetSwitch(
       params.switchId as SwitchId,
       name ?? null,
       attributes as Attributes,
+      attributes_version,
     ).then(ok);
   });
 
@@ -64,13 +76,16 @@ export const switchesHandlers = (
     ).then(ok);
   });
 
-  router.put(upstream, ({ request, params }) =>
-    Switches.SetSwitchUpstream(
+  router.put(upstream, ({ request, params }) => {
+    const { attributes, attributes_version = 0 } =
+      json<AttributesBody>(request);
+    return Switches.SetSwitchUpstream(
       params.switchId as SwitchId,
       params.upstreamSwitchId as SwitchId,
-      json<AttributesBody>(request).attributes,
-    ).then(ok),
-  );
+      attributes,
+      attributes_version,
+    ).then(ok);
+  });
 
   router.delete(upstream, ({ params }) =>
     Switches.DelSwitchUpstream(

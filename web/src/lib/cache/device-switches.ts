@@ -1,5 +1,5 @@
 import type { Attributes, AuthSession, DeviceId, SwitchId } from "@/api";
-import api from "@/api";
+import api, { ApiError } from "@/api";
 import { createListCache } from "@/lib/cache/list-cache";
 
 const cache = createListCache(api.devices.getDeviceSwitches);
@@ -23,18 +23,33 @@ export const setDeviceSwitchAttributes = (
   device: DeviceId,
   sw: SwitchId,
   attributes: Attributes,
-) =>
-  Promise.all([
-    cache.fetch(s, device),
-    api.devices.updateDeviceSwitch(s, device, sw, attributes),
-  ]).then(([items, link]) =>
-    cache.set(
-      device,
-      items.map((i) =>
-        i.id === sw ? { ...i, link: { attributes: link.attributes } } : i,
-      ),
-    ),
+  attributesVersion: number,
+) => {
+  const cached = cache.fetch(s, device);
+  const updated = api.devices.updateDeviceSwitch(
+    s,
+    device,
+    sw,
+    attributes,
+    attributesVersion,
   );
+
+  return Promise.all([cached, updated]).then(
+    ([items, { attributes, attributes_version }]) =>
+      cache.set(
+        device,
+        items.map((i) =>
+          i.id === sw ? { ...i, link: { attributes, attributes_version } } : i,
+        ),
+      ),
+    (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        cache.clear(device);
+      }
+      throw err;
+    },
+  );
+};
 
 export const removeDeviceSwitch = (
   s: AuthSession,

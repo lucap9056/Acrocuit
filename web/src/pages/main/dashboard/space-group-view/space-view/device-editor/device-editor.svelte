@@ -42,6 +42,8 @@
     spaceGroup: SpaceGroup;
     spaceId: SpaceId;
     device: Device;
+    attributesDraft?: Attributes;
+    onattributesdraftclear?: () => void;
     onrename: (name: string) => Promise<unknown>;
     onsaveattributes: (attributes: Attributes) => Promise<unknown>;
   }
@@ -51,6 +53,8 @@
     spaceGroup,
     spaceId: initialSpaceId,
     device,
+    attributesDraft,
+    onattributesdraftclear,
     onrename,
     onsaveattributes,
   }: Props = $props();
@@ -61,6 +65,7 @@
   );
 
   let upstreams = $state<LinkedSwitch[]>();
+  let isAttributesOpen = $state(false);
   let isPending = $state(false);
   let spaceId = $state<SpaceId>(untrack(() => initialSpaceId));
   let switchPanelId = $state<SwitchPanelId | null>(null);
@@ -110,10 +115,16 @@
   };
 
   const editUpstreamAttributes = (sw: LinkedSwitch) => {
-    editLinkAttributes(sw.link.attributes, (attributes) => {
+    const save = (attributes: Attributes, attributesVersion: number) => {
       isPending = true;
       const loading = load.begin(t("loading.updateDeviceUpstream"));
-      return setDeviceSwitchAttributes(session, device.id, sw.id, attributes)
+      return setDeviceSwitchAttributes(
+        session,
+        device.id,
+        sw.id,
+        attributes,
+        attributesVersion,
+      )
         .then((sws) => {
           upstreams = sws;
         })
@@ -121,7 +132,15 @@
           isPending = false;
           loading.release();
         });
-    });
+    };
+
+    const reload = () =>
+      fetchDeviceSwitches(session, device.id).then((sws) => {
+        upstreams = sws;
+        return sws.find(({ id }) => id === sw.id)?.link;
+      });
+
+    editLinkAttributes(sw.link, save, reload);
   };
 
   const remove = (sw: Switch) => {
@@ -206,10 +225,15 @@
       {/if}
     </ul>
   </CollapsibleSection>
-  <AttributesSection
-    fields={DEVICE_ATTRIBUTE_FIELDS}
-    readonly={!editable}
-    attributes={device.attributes}
-    onsave={onsaveattributes}
-  />
+  {#key `${device.id}:${device.attributes_version}`}
+    <AttributesSection
+      fields={DEVICE_ATTRIBUTE_FIELDS}
+      readonly={!editable}
+      attributes={device.attributes}
+      draft={attributesDraft}
+      ondraftclear={onattributesdraftclear}
+      bind:open={isAttributesOpen}
+      onsave={onsaveattributes}
+    />
+  {/key}
 </div>

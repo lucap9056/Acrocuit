@@ -38,6 +38,7 @@ const updateSwitchPanelAttributes = (
   auth: AuthSession,
   switchPanelId: SwitchPanelId,
   attributes: Attributes,
+  attributesVersion: number,
 ) => {
   return auth
     .fetch(`${base}/${switchPanelId}`, {
@@ -45,7 +46,10 @@ const updateSwitchPanelAttributes = (
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attributes }),
+      body: JSON.stringify({
+        attributes,
+        attributes_version: attributesVersion,
+      }),
     })
     .then(unwrapApiResponse<SwitchPanel>);
 };

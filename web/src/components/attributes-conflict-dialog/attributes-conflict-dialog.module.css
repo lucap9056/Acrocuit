@@ -1,0 +1,66 @@
+.hint {
+  margin: 0 0 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.scroll {
+  max-height: 60vh;
+  margin: -3px;
+  padding: 3px;
+  overflow-y: auto;
+}
+
+.table {
+  display: grid;
+  grid-template-columns: auto 1fr auto 1fr;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+.heading {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.value {
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.removed {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.added {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.discarded {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.toggle {
+  padding: 0.25rem;
+  font-size: 1rem;
+  box-shadow: var(--shadow-control);
+}
+
+.active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+}

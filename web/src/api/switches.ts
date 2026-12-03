@@ -39,6 +39,7 @@ const updateSwitchAttributes = (
   auth: AuthSession,
   switchId: SwitchId,
   attributes: Attributes,
+  attributesVersion: number,
 ) => {
   return auth
     .fetch(`${base}/${switchId}`, {
@@ -46,7 +47,10 @@ const updateSwitchAttributes = (
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attributes }),
+      body: JSON.stringify({
+        attributes,
+        attributes_version: attributesVersion,
+      }),
     })
     .then(unwrapApiResponse<Switch>);
 };
@@ -112,6 +116,7 @@ const updateSwitchUpstream = (
   switchId: SwitchId,
   upstreamSwitchId: SwitchId,
   attributes: Attributes,
+  attributesVersion: number,
 ) => {
   return auth
     .fetch(`${base}/${switchId}/upstreams/${upstreamSwitchId}`, {
@@ -119,7 +124,10 @@ const updateSwitchUpstream = (
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ attributes }),
+      body: JSON.stringify({
+        attributes,
+        attributes_version: attributesVersion,
+      }),
     })
     .then(unwrapApiResponse<SwitchLink>);
 };

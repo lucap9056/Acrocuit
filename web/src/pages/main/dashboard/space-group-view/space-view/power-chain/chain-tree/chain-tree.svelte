@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Attributes, Space, SpaceId, SwitchId } from "@/api";
+  import type { LinkInfo, Space, SpaceId, SwitchId } from "@/api";
   import type { Point } from "@/components/iso-scene/camera/projection";
   import { createGestures } from "@/components/iso-scene/interaction/gestures";
   import { measureTextWidth } from "@/components/iso-scene/layout/text-metrics";
@@ -43,7 +43,7 @@
     label: string;
     roots: ChainTreeNode[];
     sink?: ChainNode;
-    sinkLinks?: Map<SwitchId, Attributes | null>;
+    sinkLinks?: Map<SwitchId, LinkInfo>;
     loads?: ChainLoads;
     attachedItems?: ReadonlySet<string>;
     isEnabled: (node: ChainNode) => boolean;

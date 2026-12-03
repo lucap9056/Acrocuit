@@ -6,7 +6,7 @@ import type {
   Ref,
   SpaceId,
 } from "@/api";
-import api from "@/api";
+import api, { ApiError } from "@/api";
 import { clearCache as clearDeviceSwitchesCache } from "@/lib/cache/device-switches";
 import { createListCache } from "@/lib/cache/list-cache";
 
@@ -42,12 +42,21 @@ export const setDeviceAttributes = (
   s: AuthSession,
   device: CompleteDevice,
   attributes: Attributes,
-) =>
-  cache.replace(
+) => {
+  const updated = api.devices.updateDeviceAttributes(
     s,
-    device.space.id,
-    api.devices.updateDeviceAttributes(s, device.id, attributes),
+    device.id,
+    attributes,
+    device.attributes_version,
   );
+
+  return cache.replace(s, device.space.id, updated).catch((err) => {
+    if (err instanceof ApiError && err.status === 409) {
+      clearCache(device.space.id);
+    }
+    throw err;
+  });
+};
 
 export const setDevicePosition = (
   s: AuthSession,

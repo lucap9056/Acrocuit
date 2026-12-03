@@ -4,6 +4,7 @@ import type {
   Device,
   DeviceId,
   DeviceLink,
+  LinkInfo,
   Position,
   Ref,
   Space,
@@ -56,6 +57,7 @@ export interface ChainLink {
   upstream: { sw: Switch; panel: SwitchPanel };
   downstream: ChainNode;
   attributes: Attributes | null;
+  attributes_version: number;
 }
 
 export interface ChainTreeNode {
@@ -63,7 +65,7 @@ export interface ChainTreeNode {
   node: ChainNode;
   isFocus: boolean;
   feedsSink: boolean;
-  link: Attributes | null;
+  link: LinkInfo | null;
   children: ChainTreeNode[];
 }
 
@@ -75,7 +77,7 @@ export interface PowerChain {
   focusSpaceId: SpaceId;
   roots: ChainTreeNode[];
   sink?: ChainNode;
-  sinkLinks?: Map<SwitchId, Attributes | null>;
+  sinkLinks?: Map<SwitchId, LinkInfo>;
   places: ChainPlace[];
   edges: [downstream: ChainPlaceKey, upstream: ChainPlaceKey][];
 }
@@ -99,14 +101,15 @@ export const chainLinkKey = (upstream: SwitchId, node: ChainNode) =>
 export const chainLink = (
   upstream: ChainNode,
   downstream: ChainNode,
-  attributes: Attributes | null,
+  link: LinkInfo | null,
 ): ChainLink | undefined =>
   upstream.kind === "switch"
     ? {
         key: chainLinkKey(upstream.sw.id, downstream),
         upstream: { sw: upstream.sw, panel: upstream.panel },
         downstream,
-        attributes,
+        attributes: link?.attributes ?? null,
+        attributes_version: link?.attributes_version ?? 0,
       }
     : undefined;
 
@@ -139,7 +142,7 @@ export const devicePlace = (device: Device, isFocus: boolean): ChainPlace => ({
 export const deviceLeaf = (
   device: Device,
   parentKey: string,
-  link: Attributes | null,
+  link: LinkInfo,
 ): ChainTreeNode => ({
   key: `${parentKey}>device:${device.id}`,
   node: { kind: "device", device },
@@ -163,19 +166,20 @@ export const buildSwitchForest = (
   const byId = new Map(switches.map((sw) => [sw.id, sw]));
   const downstreams = new Map<
     SwitchId,
-    { sw: ChainSwitch; link: Attributes | null }[]
+    { sw: ChainSwitch; link: LinkInfo }[]
   >();
   const fed = new Set<SwitchId>();
   for (const {
     upstream_switch_id,
     downstream_switch_id,
     attributes,
+    attributes_version,
   } of links) {
     const downstream = byId.get(downstream_switch_id);
     if (downstream && byId.has(upstream_switch_id)) {
       downstreams.set(upstream_switch_id, [
         ...(downstreams.get(upstream_switch_id) ?? []),
-        { sw: downstream, link: attributes },
+        { sw: downstream, link: { attributes, attributes_version } },
       ]);
       fed.add(downstream_switch_id);
     }
@@ -184,7 +188,7 @@ export const buildSwitchForest = (
   const grow = (
     sw: ChainSwitch,
     parentKey?: string,
-    link: Attributes | null = null,
+    link: LinkInfo | null = null,
   ): ChainTreeNode => {
     const key =
       parentKey === undefined

@@ -215,10 +215,15 @@ export const computeChainLoads = (
     let drop = upstreamDrop;
     let isPartial = isUpstreamPartial;
     if (parent) {
-      const voltageDrop = linkVoltageDrop(link, current, parent.load.phase);
+      const linkAttributes = link?.attributes ?? null;
+      const voltageDrop = linkVoltageDrop(
+        linkAttributes,
+        current,
+        parent.load.phase,
+      );
       links.set(chainLinkKey(parent.sw.id, node), {
         current,
-        ampacity: attributeNumber(link, "rated_current"),
+        ampacity: attributeNumber(linkAttributes, "rated_current"),
         voltageDrop,
       });
       if (Number.isFinite(voltageDrop)) {

@@ -6,7 +6,7 @@ import type {
   SpaceId,
   SwitchPanel,
 } from "@/api";
-import api from "@/api";
+import api, { ApiError } from "@/api";
 import { clearCache as clearDeviceSwitchesCache } from "@/lib/cache/device-switches";
 import { clearCache as clearDevicesCache } from "@/lib/cache/devices";
 import { createListCache } from "@/lib/cache/list-cache";
@@ -45,12 +45,21 @@ export const setSwitchPanelAttributes = (
   s: AuthSession,
   panel: CompleteSwitchPanel,
   attributes: Attributes,
-) =>
-  cache.replace(
+) => {
+  const updated = api.switchPanels.updateSwitchPanelAttributes(
     s,
-    panel.space.id,
-    api.switchPanels.updateSwitchPanelAttributes(s, panel.id, attributes),
+    panel.id,
+    attributes,
+    panel.attributes_version,
   );
+
+  return cache.replace(s, panel.space.id, updated).catch((err) => {
+    if (err instanceof ApiError && err.status === 409) {
+      clearCache(panel.space.id);
+    }
+    throw err;
+  });
+};
 
 export const setSwitchPanelPosition = (
   s: AuthSession,

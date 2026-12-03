@@ -119,6 +119,15 @@
     "edit": "編輯屬性",
     "view": "檢視屬性",
     "revert": "還原",
+    "changed": "屬性已被其他人變更，已保留你的修改；再次儲存會覆蓋最新內容",
+    "conflict": {
+      "title": "解決屬性衝突",
+      "hint": "選擇要覆蓋的欄位",
+      "current": "目前內容",
+      "editing": "編輯中",
+      "overwrite": "覆蓋",
+      "apply": "套用並儲存"
+    },
     "custom": "自訂欄位",
     "addCustom": "新增欄位",
     "key": "名稱",

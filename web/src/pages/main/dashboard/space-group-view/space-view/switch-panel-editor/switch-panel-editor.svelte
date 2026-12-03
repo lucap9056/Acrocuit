@@ -67,6 +67,8 @@
     switchPanel: SwitchPanel;
     readonly?: ReadonlyView;
     editable?: boolean;
+    attributesDraft?: Attributes;
+    onattributesdraftclear?: () => void;
     onrename?: (name: string) => Promise<unknown>;
     onsaveattributes?: (attributes: Attributes) => Promise<unknown>;
     oneditswitch: (sw: Switch) => void;
@@ -77,6 +79,8 @@
     switchPanel,
     readonly,
     editable = true,
+    attributesDraft,
+    onattributesdraftclear,
     onrename,
     onsaveattributes,
     oneditswitch,
@@ -88,6 +92,8 @@
   const ORDER_CHANGED_TOAST_MS = 5000;
 
   const canModify = $derived(editable && !readonly);
+
+  let isAttributesOpen = $state(false);
 
   let switches = $state<Switch[]>();
   let isPending = $state(false);
@@ -389,11 +395,16 @@
     </ul>
   {/if}
   {#if !readonly && onsaveattributes}
-    <AttributesSection
-      fields={SWITCH_PANEL_ATTRIBUTE_FIELDS}
-      attributes={switchPanel.attributes}
-      readonly={!editable}
-      onsave={onsaveattributes}
-    />
+    {#key `${switchPanel.id}:${switchPanel.attributes_version}`}
+      <AttributesSection
+        fields={SWITCH_PANEL_ATTRIBUTE_FIELDS}
+        attributes={switchPanel.attributes}
+        draft={attributesDraft}
+        ondraftclear={onattributesdraftclear}
+        readonly={!editable}
+        bind:open={isAttributesOpen}
+        onsave={onsaveattributes}
+      />
+    {/key}
   {/if}
 </div>

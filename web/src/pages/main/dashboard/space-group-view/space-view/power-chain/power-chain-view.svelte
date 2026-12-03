@@ -40,9 +40,15 @@
   import { editLinkAttributes } from "@/components/link-attributes-dialog/link-attributes-dialog.svelte";
   import load from "@/components/loading-bar";
   import { tooltip } from "@/components/tooltip";
-  import { setDeviceSwitchAttributes } from "@/lib/cache/device-switches";
+  import {
+    fetchDeviceSwitches,
+    setDeviceSwitchAttributes,
+  } from "@/lib/cache/device-switches";
   import { fetchSpaces } from "@/lib/cache/spaces";
-  import { setSwitchUpstreamAttributes } from "@/lib/cache/switch-upstreams";
+  import {
+    fetchSwitchUpstreams,
+    setSwitchUpstreamAttributes,
+  } from "@/lib/cache/switch-upstreams";
   import { t } from "@/lib/i18n";
   import { onMount } from "@/lib/lifecycle";
   import {
@@ -158,8 +164,11 @@
     inspectDetail({ kind: "link", link });
   };
 
-  const saveLink = (link: ChainLink, attributes: Attributes) => {
-    const { downstream, upstream } = link;
+  const saveLink = (
+    { downstream, upstream }: ChainLink,
+    attributes: Attributes,
+    attributesVersion: number,
+  ) => {
     const loading = load.begin(
       t(
         downstream.kind === "switch"
@@ -174,12 +183,14 @@
             downstream.sw.id,
             upstream.sw.id,
             attributes,
+            attributesVersion,
           )
         : setDeviceSwitchAttributes(
             session,
             downstream.device.id,
             upstream.sw.id,
             attributes,
+            attributesVersion,
           );
     return request
       .then(() => {
@@ -191,10 +202,22 @@
       });
   };
 
-  const openLink = (link: ChainLink) => {
-    editLinkAttributes(link.attributes, (attributes) =>
-      saveLink(link, attributes),
+  const reloadLink = ({ downstream, upstream }: ChainLink) => {
+    const request =
+      downstream.kind === "switch"
+        ? fetchSwitchUpstreams(session, downstream.sw.id)
+        : fetchDeviceSwitches(session, downstream.device.id);
+    return request.then(
+      (sws) => sws.find(({ id }) => id === upstream.sw.id)?.link,
     );
+  };
+
+  const openLink = (link: ChainLink) => {
+    const save = (attributes: Attributes, attributesVersion: number) =>
+      saveLink(link, attributes, attributesVersion);
+    const reload = () => reloadLink(link);
+
+    editLinkAttributes(link, save, reload);
   };
 
   const inspectPlace = (key: string) => {

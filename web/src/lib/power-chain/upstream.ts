@@ -31,7 +31,10 @@ export const fetchUpstreamChain = async (
     }),
     sink: { kind: "device", device: target },
     sinkLinks: new Map(
-      device_links.map(({ switch_id, attributes }) => [switch_id, attributes]),
+      device_links.map(({ switch_id, attributes, attributes_version }) => [
+        switch_id,
+        { attributes, attributes_version },
+      ]),
     ),
     places: [
       devicePlace(target, true),

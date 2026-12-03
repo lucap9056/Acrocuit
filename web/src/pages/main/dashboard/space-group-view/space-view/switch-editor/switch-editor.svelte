@@ -33,7 +33,11 @@
     removeSwitchUpstream,
     setSwitchUpstreamAttributes,
   } from "@/lib/cache/switch-upstreams";
-  import { renameSwitch, setSwitchAttributes } from "@/lib/cache/switches";
+  import {
+    fetchSwitches,
+    renameSwitch,
+    setSwitchAttributes,
+  } from "@/lib/cache/switches";
   import { t } from "@/lib/i18n";
   import { onMount } from "@/lib/lifecycle";
   import { canEdit } from "@/lib/permissions";
@@ -62,6 +66,8 @@
 
   let current = $state(untrack(() => sw));
   let upstreams = $state<LinkedSwitch[]>();
+  let attributesDraft = $state<Attributes>();
+  let isAttributesOpen = $state(false);
   let isPending = $state(false);
   let addError = $state<{ switchId: SwitchId; message: string }>();
   let spaceId = $state<SpaceId>(untrack(() => initialSpaceId));
@@ -100,6 +106,10 @@
       });
   };
 
+  const clearAttributesDraft = () => {
+    attributesDraft = undefined;
+  };
+
   const saveAttributes = (attributes: Attributes) => {
     const loading = load.begin(t("loading.updateSwitchAttributes"));
     return setSwitchAttributes(
@@ -107,9 +117,22 @@
       { ...current, switch_panel: { id: switchPanel.id } },
       attributes,
     )
-      .then((switches) => {
-        current = switches.find((s) => s.id === current.id) ?? current;
-      })
+      .then(
+        (switches) => {
+          attributesDraft = undefined;
+          current = switches.find((s) => s.id === current.id) ?? current;
+        },
+        (err) => {
+          if (!(err instanceof ApiError && err.status === 409)) {
+            throw err;
+          }
+          return fetchSwitches(session, switchPanel.id).then((switches) => {
+            attributesDraft = attributes;
+            current = switches.find((s) => s.id === current.id) ?? current;
+            throw err;
+          });
+        },
+      )
       .finally(() => {
         loading.release();
       });
@@ -161,7 +184,7 @@
   };
 
   const editUpstreamAttributes = (upstream: LinkedSwitch) => {
-    editLinkAttributes(upstream.link.attributes, (attributes) => {
+    const save = (attributes: Attributes, attributesVersion: number) => {
       isPending = true;
       const loading = load.begin(t("loading.updateSwitchUpstream"));
       return setSwitchUpstreamAttributes(
@@ -169,6 +192,7 @@
         current.id,
         upstream.id,
         attributes,
+        attributesVersion,
       )
         .then((sws) => {
           upstreams = sws;
@@ -177,7 +201,15 @@
           isPending = false;
           loading.release();
         });
-    });
+    };
+
+    const reload = () =>
+      fetchSwitchUpstreams(session, current.id).then((sws) => {
+        upstreams = sws;
+        return sws.find(({ id }) => id === upstream.id)?.link;
+      });
+
+    editLinkAttributes(upstream.link, save, reload);
   };
 
   const remove = (upstream: Switch) => {
@@ -265,10 +297,15 @@
       {/if}
     </ul>
   </CollapsibleSection>
-  <AttributesSection
-    fields={SWITCH_ATTRIBUTE_FIELDS}
-    readonly={!editable}
-    attributes={current.attributes}
-    onsave={saveAttributes}
-  />
+  {#key `${current.id}:${current.attributes_version}`}
+    <AttributesSection
+      fields={SWITCH_ATTRIBUTE_FIELDS}
+      readonly={!editable}
+      attributes={current.attributes}
+      draft={attributesDraft}
+      ondraftclear={clearAttributesDraft}
+      bind:open={isAttributesOpen}
+      onsave={saveAttributes}
+    />
+  {/key}
 </div>

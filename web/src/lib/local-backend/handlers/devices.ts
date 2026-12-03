@@ -7,10 +7,14 @@ type SetDeviceBody = {
   name?: string;
   position?: Position;
   attributes?: Attributes;
+  attributes_version?: number;
 };
 type PositionBody = { position: Position };
 type AddSwitchBody = { switch_id: SwitchId; attributes?: Attributes };
-type AttributesBody = { attributes: Attributes };
+type AttributesBody = {
+  attributes: Attributes;
+  attributes_version?: number;
+};
 
 const device = "/api/devices/:deviceId";
 const deviceSwitch = `${device}/switches/:switchId`;
@@ -21,12 +25,18 @@ export const devicesHandlers = (router: Router, { Devices }: LocalBackend) => {
   );
 
   router.put(device, ({ request, params }) => {
-    const { name, position, attributes } = json<SetDeviceBody>(request);
+    const {
+      name,
+      position,
+      attributes,
+      attributes_version = 0,
+    } = json<SetDeviceBody>(request);
     return Devices.SetDevice(
       params.deviceId as DeviceId,
       name ?? null,
       position ?? null,
       attributes as Attributes,
+      attributes_version,
     ).then(ok);
   });
 
@@ -57,13 +67,16 @@ export const devicesHandlers = (router: Router, { Devices }: LocalBackend) => {
     ).then(ok);
   });
 
-  router.put(deviceSwitch, ({ request, params }) =>
-    Devices.SetDeviceSwitch(
+  router.put(deviceSwitch, ({ request, params }) => {
+    const { attributes, attributes_version = 0 } =
+      json<AttributesBody>(request);
+    return Devices.SetDeviceSwitch(
       params.deviceId as DeviceId,
       params.switchId as SwitchId,
-      json<AttributesBody>(request).attributes,
-    ).then(ok),
-  );
+      attributes,
+      attributes_version,
+    ).then(ok);
+  });
 
   router.delete(deviceSwitch, ({ params }) =>
     Devices.DelDeviceSwitch(

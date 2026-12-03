@@ -1,5 +1,7 @@
 <script module lang="ts">
-  import type { Attributes } from "@/api";
+  import type { Attributes, LinkInfo } from "@/api";
+  import { ApiError } from "@/api";
+  import { resolveAttributesConflict } from "@/components/attributes-conflict-dialog/attributes-conflict-dialog.svelte";
   import AttributesForm from "@/components/attributes-form/attributes-form.svelte";
   import dialog from "@/components/dialog";
   import {
@@ -21,10 +23,47 @@
   };
 
   export const editLinkAttributes = (
-    attributes: Attributes | null,
-    onsave: (attributes: Attributes) => Promise<unknown>,
+    link: LinkInfo,
+    onsave: (
+      attributes: Attributes,
+      attributesVersion: number,
+    ) => Promise<unknown>,
+    reload: () => Promise<LinkInfo | undefined>,
   ) => {
-    form = toAttributesForm(LINK_ATTRIBUTE_FIELDS, attributes);
+    let attributesVersion = link.attributes_version;
+
+    const submit = async (edited: Attributes): Promise<boolean> => {
+      try {
+        await onsave(edited, attributesVersion);
+        return true;
+      } catch (err) {
+        console.error(err);
+        const isConflict = err instanceof ApiError && err.status === 409;
+        const latest = isConflict
+          ? await reload().catch(() => undefined)
+          : undefined;
+        if (!latest) {
+          error = (err as Error).message;
+          return false;
+        }
+
+        attributesVersion = latest.attributes_version;
+        const merged = await resolveAttributesConflict(
+          LINK_ATTRIBUTE_FIELDS,
+          latest.attributes,
+          edited,
+        );
+        if (!merged) {
+          error = t("attributes.changed");
+          return false;
+        }
+        const isLatest =
+          JSON.stringify(merged) === JSON.stringify(latest.attributes ?? {});
+        return isLatest || submit(merged);
+      }
+    };
+
+    form = toAttributesForm(LINK_ATTRIBUTE_FIELDS, link.attributes);
     error = undefined;
     isReadonly = false;
 
@@ -46,14 +85,7 @@
               error = describeAttributesIssue(result.issue);
               return false;
             }
-            try {
-              await onsave(result.attributes);
-              return true;
-            } catch (err) {
-              console.error(err);
-              error = (err as Error).message;
-              return false;
-            }
+            return submit(result.attributes);
           },
         },
       ],

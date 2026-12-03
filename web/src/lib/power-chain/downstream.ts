@@ -1,8 +1,8 @@
 import type {
-  Attributes,
   AuthSession,
   Device,
   DeviceId,
+  LinkInfo,
   SpaceId,
   Switch,
   SwitchId,
@@ -65,16 +65,18 @@ export const fetchDownstreamChain = async (
   const devicesById = new Map<DeviceId, Device>(
     devices.map((device) => [device.id, device]),
   );
-  const fedDevices = new Map<
-    SwitchId,
-    { device: Device; link: Attributes | null }[]
-  >();
-  for (const { device_id, switch_id, attributes } of device_links) {
+  const fedDevices = new Map<SwitchId, { device: Device; link: LinkInfo }[]>();
+  for (const {
+    device_id,
+    switch_id,
+    attributes,
+    attributes_version,
+  } of device_links) {
     const device = devicesById.get(device_id);
     if (device) {
       fedDevices.set(switch_id, [
         ...(fedDevices.get(switch_id) ?? []),
-        { device, link: attributes },
+        { device, link: { attributes, attributes_version } },
       ]);
     }
   }

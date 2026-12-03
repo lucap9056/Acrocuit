@@ -3,7 +3,11 @@ import { empty, ok } from "@/lib/local-backend/response";
 import { include, json, type Router } from "@/lib/local-backend/router";
 import type { LocalBackend } from "@/lib/local-backend/storage/types";
 
-type SetSwitchPanelBody = { name?: string; attributes?: Attributes };
+type SetSwitchPanelBody = {
+  name?: string;
+  attributes?: Attributes;
+  attributes_version?: number;
+};
 type PositionBody = { position: Position };
 type CreateSwitchBody = { name: string; attributes?: Attributes };
 
@@ -21,11 +25,16 @@ export const switchPanelsHandlers = (
   );
 
   router.put(switchPanel, ({ request, params }) => {
-    const { name, attributes } = json<SetSwitchPanelBody>(request);
+    const {
+      name,
+      attributes,
+      attributes_version = 0,
+    } = json<SetSwitchPanelBody>(request);
     return SwitchPanels.SetSwitchPanel(
       params.switchPanelId as SwitchPanelId,
       name ?? null,
       attributes as Attributes,
+      attributes_version,
     ).then(ok);
   });
 

@@ -46,17 +46,27 @@ export const setSwitchAttributes = (
   s: AuthSession,
   sw: CompleteSwitch,
   attributes: Attributes,
-) =>
-  cache
-    .replace(
-      s,
-      sw.switch_panel.id,
-      api.switches.updateSwitchAttributes(s, sw.id, attributes),
-    )
-    .then((switches) => {
+) => {
+  const updated = api.switches.updateSwitchAttributes(
+    s,
+    sw.id,
+    attributes,
+    sw.attributes_version,
+  );
+
+  return cache.replace(s, sw.switch_panel.id, updated).then(
+    (switches) => {
       clearSwitchUpstreamsCache();
       return switches;
-    });
+    },
+    (err) => {
+      if (err instanceof ApiError && err.status === 409) {
+        clearCache(sw.switch_panel.id);
+      }
+      throw err;
+    },
+  );
+};
 
 export const moveSwitch = (
   s: AuthSession,
