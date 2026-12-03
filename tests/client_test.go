@@ -52,7 +52,7 @@ func (c *client) with(t *testing.T) *client {
 	return &clone
 }
 
-func (c *client) do(req *http.Request) (int, http.Header, []byte) {
+func (c *client) open(req *http.Request) *http.Response {
 	c.t.Helper()
 
 	target := c.base.JoinPath(req.URL.Path)
@@ -67,6 +67,13 @@ func (c *client) do(req *http.Request) (int, http.Header, []byte) {
 
 	res, err := c.http.Do(req)
 	require.NoError(c.t, err, "%s %s", req.Method, req.URL.Path)
+	return res
+}
+
+func (c *client) do(req *http.Request) (int, http.Header, []byte) {
+	c.t.Helper()
+
+	res := c.open(req)
 	defer res.Body.Close()
 
 	raw, err := io.ReadAll(res.Body)

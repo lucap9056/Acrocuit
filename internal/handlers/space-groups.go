@@ -6,7 +6,9 @@ import (
 	"acrocuit/internal/realtime"
 	"acrocuit/internal/response"
 	"acrocuit/schema"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -16,6 +18,8 @@ type spaceGroupsController struct {
 }
 
 const (
+	eventsKeepAliveInterval = 30 * time.Second
+
 	paramSpaceGroupID = "spaceGroupId"
 	routeSpaceGroupID = ":" + paramSpaceGroupID
 )
@@ -28,6 +32,7 @@ func spaceGroupsHandlers(r *gin.RouterGroup, base controller) {
 	r.GET(routeSpaceGroupID, ctr.GetSpaceGroup)
 	r.PUT(routeSpaceGroupID, requireUser, ctr.EditSpaceGroupName)
 	r.DELETE(routeSpaceGroupID, requireUser, ctr.DelSpaceGroup)
+	r.GET(routeSpaceGroupID+"/events", ctr.StreamEvents)
 
 	r.GET(routeSpaceGroupID+"/spaces", ctr.GetSpaces)
 	r.POST(routeSpaceGroupID+"/spaces", requireUser, ctr.AddSpace)
@@ -173,4 +178,50 @@ func (ctr *spaceGroupsController) AddSpace(c *gin.Context) {
 	publish(c, ctr.hub, spaceGroupId, realtime.SpaceCreated, space.Id, space)
 
 	response.OK(c, space)
+}
+
+func (ctr *spaceGroupsController) StreamEvents(c *gin.Context) {
+	userEmail := auth.UserEmail(c)
+	spaceGroupId, ok := uuidParam[models.SpaceGroupId](c, paramSpaceGroupID)
+	if !ok {
+		return
+	}
+
+	if _, err := ctr.SpaceGroups.GetSpaceGroup(c.Request.Context(), userEmail, spaceGroupId, "id"); err != nil {
+		handleStorageErr(c, err)
+		return
+	}
+
+	events, unsubscribe, err := ctr.hub.Listen(spaceGroupId)
+	if err != nil {
+		internalError(c, err)
+		return
+	}
+	defer unsubscribe()
+
+	header := c.Writer.Header()
+	header.Set("Content-Type", "text/event-stream")
+	header.Set("Cache-Control", "no-cache")
+	// nginx buffers proxied responses by default, which would hold events back until the buffer fills.
+	header.Set("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+	c.Writer.Flush()
+
+	keepAlive := time.NewTicker(eventsKeepAliveInterval)
+	defer keepAlive.Stop()
+
+	for {
+		select {
+		case payload, open := <-events:
+			if !open {
+				return
+			}
+			fmt.Fprintf(c.Writer, "data: %s\n\n", payload)
+		case <-keepAlive.C:
+			fmt.Fprint(c.Writer, ": keep-alive\n\n")
+		case <-c.Request.Context().Done():
+			return
+		}
+		c.Writer.Flush()
+	}
 }
