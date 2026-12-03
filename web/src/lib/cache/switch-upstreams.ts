@@ -6,6 +6,10 @@ const cache = createListCache(api.switches.getSwitchUpstreams);
 
 export const clearCache = cache.clear;
 
+export const updateCache = cache.update;
+
+export const updateEachCache = cache.updateAll;
+
 export const fetchSwitchUpstreams = cache.fetch;
 
 export const addSwitchUpstream = (

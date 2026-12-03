@@ -19,6 +19,12 @@ const cache = createListCache<SwitchPanelId, Switch>(
 
 export const clearCache = cache.clear;
 
+export const updateCache = cache.update;
+
+export const updateEachCache = cache.updateAll;
+
+export const findCachedSwitch = cache.find;
+
 export const fetchSwitches = cache.fetch;
 
 export const watchSwitches = cache.watch;

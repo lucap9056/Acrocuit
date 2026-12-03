@@ -13,6 +13,19 @@ const updateCache = (sgs: SpaceGroup[]) => {
   return sgs;
 };
 
+export const updateCachedSpaceGroups = (
+  change: (spaceGroups: SpaceGroup[]) => SpaceGroup[],
+) => {
+  const cached = cache;
+  return cached
+    ?.then((spaceGroups) => {
+      if (cache === cached) {
+        updateCache(change(spaceGroups));
+      }
+    })
+    .catch(() => {});
+};
+
 export const fetchSpaceGroups = (s: AuthSession) => {
   if (cache === undefined) {
     cache = api.spaceGroups.getSpaceGroups(s);

@@ -42,6 +42,20 @@ const updateCache = (sg: SpaceGroupId, s: Space[]) => {
   return s;
 };
 
+export const updateCachedSpaces = (
+  sg: SpaceGroupId,
+  change: (spaces: Space[]) => Space[],
+) => {
+  const cached = cache.get(sg);
+  return cached
+    ?.then((spaces) => {
+      if (cache.get(sg) === cached) {
+        updateCache(sg, change(spaces));
+      }
+    })
+    .catch(() => {});
+};
+
 export const fetchSpaces = (s: AuthSession, sg: SpaceGroupId) => {
   return (
     cache.get(sg) ||

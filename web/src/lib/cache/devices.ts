@@ -16,6 +16,10 @@ const cache = createListCache<SpaceId, Device>(api.spaces.getDevices);
 
 export const clearCache = cache.clear;
 
+export const updateCache = cache.update;
+
+export const updateEachCache = cache.updateAll;
+
 export const fetchDevices = cache.fetch;
 
 export const watchDevices = cache.watch;

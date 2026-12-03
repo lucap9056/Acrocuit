@@ -8,6 +8,9 @@ export interface ListCache<K, T extends Identified> {
   clear: (key?: K) => void;
   fetch: (s: AuthSession, key: K) => Promise<T[]>;
   set: (key: K, items: T[]) => T[];
+  update: (key: K, change: (items: T[]) => T[]) => void;
+  updateAll: (change: (items: T[]) => T[]) => void;
+  find: (id: T["id"]) => Promise<T | undefined>;
   add: (s: AuthSession, key: K, created: Promise<T>) => Promise<T[]>;
   replace: (s: AuthSession, key: K, updated: Promise<T>) => Promise<T[]>;
   remove: (
@@ -70,6 +73,17 @@ export const createListCache = <K, T extends Identified>(
     return loading;
   };
 
+  const update = (key: K, change: (items: T[]) => T[]) => {
+    const cached = cache.get(key);
+    cached
+      ?.then((items) => {
+        if (cache.get(key) === cached) {
+          set(key, change(items));
+        }
+      })
+      .catch(() => {});
+  };
+
   const refetchWatched = (key: K) => {
     const [watcher] = watchers.get(key) ?? [];
     if (watcher) {
@@ -93,6 +107,20 @@ export const createListCache = <K, T extends Identified>(
     },
     fetch,
     set,
+    update,
+    updateAll: (change) => {
+      for (const key of cache.keys()) {
+        update(key, change);
+      }
+    },
+    find: (id) => {
+      const loaded = [...cache.values()].map((cached) =>
+        cached.catch((): T[] => []),
+      );
+      return Promise.all(loaded).then((lists) =>
+        lists.flat().find((item) => item.id === id),
+      );
+    },
     add: (s, key, created) =>
       Promise.all([fetch(s, key), created]).then(([items, item]) => {
         if (items.some((i) => i.id === item.id)) {

@@ -19,6 +19,10 @@ const cache = createListCache<SpaceId, SwitchPanel>(api.spaces.getSwitchPanels);
 
 export const clearCache = cache.clear;
 
+export const updateCache = cache.update;
+
+export const updateEachCache = cache.updateAll;
+
 export const fetchSwitchPanels = cache.fetch;
 
 export const watchSwitchPanels = cache.watch;

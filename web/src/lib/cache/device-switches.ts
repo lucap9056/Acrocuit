@@ -6,6 +6,10 @@ const cache = createListCache(api.devices.getDeviceSwitches);
 
 export const clearCache = cache.clear;
 
+export const updateCache = cache.update;
+
+export const updateEachCache = cache.updateAll;
+
 export const fetchDeviceSwitches = cache.fetch;
 
 export const addDeviceSwitch = (

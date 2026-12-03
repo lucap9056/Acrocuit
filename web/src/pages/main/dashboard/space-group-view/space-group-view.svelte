@@ -3,6 +3,10 @@
   import back from "@/components/back-button";
   import headerTitle from "@/components/header-title";
   import load from "@/components/loading-bar";
+  import {
+    applySpaceGroupEvent,
+    resyncSpaceGroup,
+  } from "@/lib/cache/space-group-events";
   import { fetchSpaces } from "@/lib/cache/spaces";
   import {
     field,
@@ -12,6 +16,7 @@
   } from "@/lib/hash-routers";
   import { t } from "@/lib/i18n";
   import { onMount } from "@/lib/lifecycle";
+  import { subscribeSpaceGroupEvents } from "@/lib/realtime/space-group-events";
   import type { Workspace } from "@/lib/workspace";
   import { FloorOverview } from "./floor-overview.svelte";
   import FloorOverviewCanvas from "./floor-overview-canvas/floor-overview-canvas.svelte";
@@ -89,6 +94,41 @@
       .finally(() => {
         loading.release();
       });
+
+    const reloadSpaces = () => {
+      fetchSpaces(session, spaceGroup.id)
+        .then((s) => {
+          if (!signal.aborted) {
+            onspacesupdate(s);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+        });
+    };
+
+    subscribeSpaceGroupEvents(
+      session,
+      spaceGroup.id,
+      {
+        onevent: (event) => {
+          applySpaceGroupEvent(spaceGroup.id, event)
+            .then(() => {
+              if (event.type.startsWith("space.")) {
+                reloadSpaces();
+              }
+            })
+            .catch((err) => {
+              console.error(err);
+            });
+        },
+        onreconnect: () => {
+          resyncSpaceGroup(spaceGroup.id);
+          reloadSpaces();
+        },
+      },
+      signal,
+    );
 
     const scopedRouter = router.child(`space-groups/${spaceGroup.id}`);
     spaceGroupRouter = scopedRouter;
