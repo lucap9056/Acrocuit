@@ -137,13 +137,3 @@ CREATE TABLE IF NOT EXISTS {{space_group_acls.table}} (
     CONSTRAINT pk_space_group_acls PRIMARY KEY ({{space_group_acls.user_email}}, {{space_group_acls.space_group_id}}),
     CONSTRAINT fk_space_group_acls_space_group FOREIGN KEY ({{space_group_acls.space_group_id}}) REFERENCES {{space_groups.table}}({{space_groups.id}}) ON DELETE CASCADE
 );
-
-ALTER TABLE {{switch_panels.table}} ADD COLUMN IF NOT EXISTS {{switch_panels.attributes_version}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{switches.table}} ADD COLUMN IF NOT EXISTS {{switches.attributes_version}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{switch_links.table}} ADD COLUMN IF NOT EXISTS {{switch_links.attributes_version}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{devices.table}} ADD COLUMN IF NOT EXISTS {{devices.attributes_version}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{device_switches.table}} ADD COLUMN IF NOT EXISTS {{device_switches.attributes_version}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{space_groups.table}} ADD COLUMN IF NOT EXISTS {{space_groups.spaces_revision}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{spaces.table}} ADD COLUMN IF NOT EXISTS {{spaces.switch_panels_revision}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{spaces.table}} ADD COLUMN IF NOT EXISTS {{spaces.devices_revision}} INT NOT NULL DEFAULT 1;
-ALTER TABLE {{switch_panels.table}} ADD COLUMN IF NOT EXISTS {{switch_panels.switches_revision}} INT NOT NULL DEFAULT 1;
