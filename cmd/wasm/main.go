@@ -27,7 +27,7 @@ func main() {
 		return
 	}
 
-	if err := sqlite.ApplySchema(ctx, db); err != nil {
+	if err := sqlite.Migrate(ctx, db); err != nil {
 		db.Close()
 		boot.Call("reject", err.Error())
 		return

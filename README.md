@@ -105,7 +105,7 @@ Open `http://localhost:8080` and sign in with your provider. See [Deployment](#d
 
 #### SQLite
 
-- The schema is created on startup
+- Migrations are applied on startup
 - `go run` builds into a temporary directory, so set `DATABASE_DSN=sqlite://<path>` to keep data
 
 #### Docker
@@ -124,7 +124,7 @@ go run ./cmd/dbinit
 go run ./cmd/acrocuit
 ```
 
-`dbinit` is idempotent, but does not alter existing tables.
+`dbinit` is idempotent: it applies pending migrations in order, records them in the `schema_migrations` table, then updates the functions.
 
 ### Configuration
 

@@ -2,21 +2,8 @@ package sqlite
 
 import (
 	"acrocuit/internal/storage/repository"
-	"acrocuit/schema"
-	"context"
 	"database/sql"
-	"strings"
 )
-
-func ApplySchema(ctx context.Context, db *sql.DB) error {
-	var schemaSQL strings.Builder
-	if err := schema.RenderSQLite(&schemaSQL); err != nil {
-		return err
-	}
-
-	_, err := db.ExecContext(ctx, schemaSQL.String())
-	return err
-}
 
 func NewSpaceGroups(db *sql.DB) repository.SpaceGroups {
 	return &sqliteSpaceGroups{db: db}

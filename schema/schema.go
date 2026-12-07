@@ -1,16 +1,17 @@
 package schema
 
 import (
-	_ "embed"
 	"io"
 	"text/template"
 )
 
-//go:embed "postgres/schema.sql"
-var rawPostgresSchema string
-
-//go:embed "sqlite/schema.sql"
-var rawSQLiteSchema string
+const (
+	SchemaMigrationsTable       = "schema_migrations"
+	SchemaMigrations_VERSION    = "version"
+	SchemaMigrations_NAME       = "name"
+	SchemaMigrations_CHECKSUM   = "checksum"
+	SchemaMigrations_APPLIED_AT = "applied_at"
+)
 
 const (
 	baseTable             = "table"
@@ -329,12 +330,4 @@ func render(name, raw string, wr io.Writer) error {
 	}
 
 	return tmpl.Execute(wr, nil)
-}
-
-func RenderPostgres(wr io.Writer) error {
-	return render("postgres", rawPostgresSchema, wr)
-}
-
-func RenderSQLite(wr io.Writer) error {
-	return render("sqlite", rawSQLiteSchema, wr)
 }

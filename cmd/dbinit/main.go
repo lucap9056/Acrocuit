@@ -4,13 +4,11 @@ import (
 	"acrocuit/internal/logs"
 	"acrocuit/internal/options"
 	"acrocuit/internal/setup"
+	"acrocuit/internal/storage/postgres"
 	"acrocuit/internal/storage/sqlite"
-	"acrocuit/schema"
 	"context"
-	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
@@ -42,46 +40,21 @@ func initSQLite(ctx context.Context, path string) {
 	}
 	defer db.Close()
 
-	if err := sqlite.ApplySchema(ctx, db); err != nil {
-		logs.Out.Fatal("apply schema failed", zap.Error(err))
+	if err := sqlite.Migrate(ctx, db); err != nil {
+		logs.Out.Fatal("migrate failed", zap.Error(err))
 	}
-	logs.Out.Info("schema applied")
+	logs.Out.Info("schema migrated")
 }
 
 func initPostgres(ctx context.Context, dsn string) {
-	pool, err := pgxpool.New(ctx, dsn)
+	pool, err := postgres.Connect(ctx, dsn)
 	if err != nil {
 		logs.Out.Fatal("connect to database failed", zap.Error(err))
 	}
 	defer pool.Close()
 
-	if err := pool.Ping(ctx); err != nil {
-		logs.Out.Fatal("ping database failed", zap.Error(err))
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		logs.Out.Fatal("migrate failed", zap.Error(err))
 	}
-
-	var schemaSQL, functionsSQL strings.Builder
-	if err := schema.RenderPostgres(&schemaSQL); err != nil {
-		logs.Out.Fatal("render schema failed", zap.Error(err))
-	}
-	if err := schema.RenderFunctions(&functionsSQL); err != nil {
-		logs.Out.Fatal("render functions failed", zap.Error(err))
-	}
-
-	conn, err := pool.Acquire(ctx)
-	if err != nil {
-		logs.Out.Fatal("acquire connection failed", zap.Error(err))
-	}
-	defer conn.Release()
-
-	pgConn := conn.Conn().PgConn()
-
-	if _, err := pgConn.Exec(ctx, schemaSQL.String()).ReadAll(); err != nil {
-		logs.Out.Fatal("apply schema failed", zap.Error(err))
-	}
-	logs.Out.Info("schema applied")
-
-	if _, err := pgConn.Exec(ctx, functionsSQL.String()).ReadAll(); err != nil {
-		logs.Out.Fatal("apply functions failed", zap.Error(err))
-	}
-	logs.Out.Info("functions applied")
+	logs.Out.Info("schema migrated")
 }

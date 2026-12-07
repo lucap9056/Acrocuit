@@ -105,7 +105,7 @@ docker compose -f docker/docker-compose.yml up -d --build
 
 #### SQLite
 
-- 啟動時自動建立 schema
+- 啟動時自動套用 migration
 - `go run` 會編譯到暫存目錄，需保留資料時請設定 `DATABASE_DSN=sqlite://<path>`
 
 #### Docker
@@ -124,7 +124,7 @@ go run ./cmd/dbinit
 go run ./cmd/acrocuit
 ```
 
-`dbinit` 可重複執行，但不會修改既有 table
+`dbinit` 可重複執行：依序套用尚未套用的 migration，版本紀錄於 `schema_migrations` table，最後更新 function
 
 ### 設定
 
